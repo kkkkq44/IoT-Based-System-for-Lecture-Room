@@ -9,5 +9,5 @@ ESP32 smart classroom simulated in Wokwi, synced through Blynk, with a 3D digita
 - `multi_room.html`: same twin with a second classroom (BK 2)
 - `blynk_datastreams.csv`: Blynk datastream table (V0 to V21)
 
-Code viewer: https://YOUR-USERNAME.github.io/YOUR-REPO/
-3D digital twin: https://YOUR-USERNAME.github.io/YOUR-REPO/twin.html
+Code viewer & 3D digital twin: https://kkkkq44.github.io/IoT-Based-System-for-Lecture-Room/
+
