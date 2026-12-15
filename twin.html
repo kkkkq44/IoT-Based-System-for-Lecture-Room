@@ -7,8 +7,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <!-- Three.js r128 & OrbitControls -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
   <style>
     body {
       margin: 0;
@@ -111,6 +111,8 @@
             class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-bold leading-none text-slate-200">−</button>
         </div>
       </div>
+
+      <a href="index.html" class="inline-flex mt-2 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-200">Back to index</a>
 
       <div id="left-body">
 
@@ -281,7 +283,7 @@
     function room(x, z, rotation, name, subject, isWokwiRoom = false) {
       const state = {
         isWokwiRoom,
-        Lecture RoomName: name,
+        classroomName: name,
         currentSubject: subject,
         temperature: 27.5,
         humidity: 62.0,
@@ -291,7 +293,7 @@
         lastMotionTime: 0,
         doorPercent: 0,
         doorOpen: false,
-        Lecture RoomOccupied: false,
+        classroomOccupied: false,
         autoDoorPulseUntil: 0,
         ac: false,
         light: false,
@@ -310,10 +312,10 @@
 
       const ceilingPointLights = [];
       const ceilingPanelMeshes = [];
-      const Lecture RoomGroup = new THREE.Group();
-      scene.add(Lecture RoomGroup);
-      Lecture RoomGroup.position.set(x, 0, z);
-      Lecture RoomGroup.rotation.y = rotation;
+      const classroomGroup = new THREE.Group();
+      scene.add(classroomGroup);
+      classroomGroup.position.set(x, 0, z);
+      classroomGroup.rotation.y = rotation;
 
       const floorMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.78 });
       const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85 });
@@ -323,21 +325,21 @@
       const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.2, 9.0), floorMat);
       floorMesh.position.set(0, -0.1, 0);
       floorMesh.receiveShadow = true;
-      Lecture RoomGroup.add(floorMesh);
+      classroomGroup.add(floorMesh);
 
       const gridHelper = new THREE.GridHelper(9, 18, 0x94a3b8, 0xe2e8f0);
       gridHelper.position.y = 0.005;
-      Lecture RoomGroup.add(gridHelper);
+      classroomGroup.add(gridHelper);
 
       // Front Wall (-Z = -4.5) with Whiteboard & Lecturer Podium
       const frontWall = new THREE.Mesh(new THREE.BoxGeometry(9.2, 3.4, 0.2), wallMat);
       frontWall.position.set(0, 1.7, -4.5);
       frontWall.receiveShadow = true;
-      Lecture RoomGroup.add(frontWall);
+      classroomGroup.add(frontWall);
 
       const wbFrame = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.45, 0.06), trimMat);
       wbFrame.position.set(-0.3, 1.75, -4.38);
-      Lecture RoomGroup.add(wbFrame);
+      classroomGroup.add(wbFrame);
 
       const wbCanvas = document.createElement('canvas');
       wbCanvas.width = 1024;
@@ -349,7 +351,7 @@
         new THREE.MeshBasicMaterial({ map: wbTex })
       );
       wbSurface.position.set(-0.3, 1.75, -4.345);
-      Lecture RoomGroup.add(wbSurface);
+      classroomGroup.add(wbSurface);
 
       // Lecturer Podium
       const podium = new THREE.Mesh(
@@ -359,27 +361,27 @@
       podium.position.set(1.2, 0.525, -3.2);
       podium.castShadow = true;
       podium.receiveShadow = true;
-      Lecture RoomGroup.add(podium);
+      classroomGroup.add(podium);
 
       // Back Wall (+Z = +4.5, cutaway height 1.1m)
       const backWall = new THREE.Mesh(new THREE.BoxGeometry(9.2, 1.1, 0.2), wallMat);
       backWall.position.set(0, 0.55, 4.5);
       backWall.receiveShadow = true;
-      Lecture RoomGroup.add(backWall);
+      classroomGroup.add(backWall);
 
       // Left Window Wall (-X = -4.5) with 2 Large Windows + Outdoor Sky Backdrop + Window Daylight Emitter
       const leftWallBottom = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.0, 9.0), wallMat);
       leftWallBottom.position.set(-4.5, 0.5, 0);
-      Lecture RoomGroup.add(leftWallBottom);
+      classroomGroup.add(leftWallBottom);
 
       const leftWallTop = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 9.0), wallMat);
       leftWallTop.position.set(-4.5, 3.1, 0);
-      Lecture RoomGroup.add(leftWallTop);
+      classroomGroup.add(leftWallTop);
 
       [-4.35, 0, 4.35].forEach(zPos => {
         const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.8, 0.35), wallMat);
         pillar.position.set(-4.5, 1.9, zPos);
-        Lecture RoomGroup.add(pillar);
+        classroomGroup.add(pillar);
       });
 
       const glassMat = new THREE.MeshPhysicalMaterial({
@@ -395,11 +397,11 @@
         const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 1.8), glassMat);
         glass.rotation.y = Math.PI / 2;
         glass.position.set(-4.5, 1.9, zPos);
-        Lecture RoomGroup.add(glass);
+        classroomGroup.add(glass);
 
         const winLight = new THREE.PointLight(0xfffbeb, 0.6, 9.5);
         winLight.position.set(-3.8, 2.1, zPos);
-        Lecture RoomGroup.add(winLight);
+        classroomGroup.add(winLight);
         windowDaylights.push(winLight);
       });
 
@@ -407,35 +409,35 @@
       const skyBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.5), skyBackdropMat);
       skyBackdrop.rotation.y = Math.PI / 2;
       skyBackdrop.position.set(-5.6, 2.2, 0);
-      Lecture RoomGroup.add(skyBackdrop);
+      classroomGroup.add(skyBackdrop);
 
       // Right Corridor Wall (+X = +4.5) with Doorway Opening at Z: -3.05 to -1.95
       const rightWallFront = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 1.45), wallMat);
       rightWallFront.position.set(4.5, 1.7, -3.775);
       rightWallFront.castShadow = true;
       rightWallFront.receiveShadow = true;
-      Lecture RoomGroup.add(rightWallFront);
+      classroomGroup.add(rightWallFront);
 
       const rightWallBack = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 6.45), wallMat);
       rightWallBack.position.set(4.5, 1.7, 1.275);
       rightWallBack.castShadow = true;
       rightWallBack.receiveShadow = true;
-      Lecture RoomGroup.add(rightWallBack);
+      classroomGroup.add(rightWallBack);
 
       const rightWallHeader = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.2, 1.1), wallMat);
       rightWallHeader.position.set(4.5, 2.8, -2.5);
       rightWallHeader.castShadow = true;
-      Lecture RoomGroup.add(rightWallHeader);
+      classroomGroup.add(rightWallHeader);
 
       // Door Frame Trim
       const doorFrameTop = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 1.18), trimMat);
       doorFrameTop.position.set(4.5, 2.22, -2.5);
-      Lecture RoomGroup.add(doorFrameTop);
+      classroomGroup.add(doorFrameTop);
 
       [-3.06, -1.94].forEach(zPos => {
         const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.24, 0.08), trimMat);
         jamb.position.set(4.5, 1.12, zPos);
-        Lecture RoomGroup.add(jamb);
+        classroomGroup.add(jamb);
       });
 
       // Ceiling Light Fixtures (2x2 Grid)
@@ -445,12 +447,12 @@
           new THREE.MeshBasicMaterial({ color: 0x334155 })
         );
         fixture.position.set(lx, 3.35, lz);
-        Lecture RoomGroup.add(fixture);
+        classroomGroup.add(fixture);
         ceilingPanelMeshes.push(fixture);
 
         const ptLight = new THREE.PointLight(0xfef3c7, 0.0, 9.5);
         ptLight.position.set(lx, 3.15, lz);
-        Lecture RoomGroup.add(ptLight);
+        classroomGroup.add(ptLight);
         ceilingPointLights.push(ptLight);
       });
 
@@ -459,7 +461,7 @@
       // =======================================================================
       const doorPivot = new THREE.Group();
       doorPivot.position.set(4.45, 0, -3.02);
-      Lecture RoomGroup.add(doorPivot);
+      classroomGroup.add(doorPivot);
 
       const doorLeafMat = new THREE.MeshStandardMaterial({
         color: 0x7c2d12,
@@ -494,7 +496,7 @@
       const lcdTex = new THREE.CanvasTexture(lcdCanvas);
 
       function drawExteriorLCD() {
-        const occupied = state.Lecture RoomOccupied;
+        const occupied = state.classroomOccupied;
         lcdCtx.fillStyle = occupied ? '#3b0712' : '#052e16';
         lcdCtx.fillRect(0, 0, 512, 160);
 
@@ -505,7 +507,7 @@
         lcdCtx.fillStyle = '#cbd5e1';
         lcdCtx.font = 'bold 24px JetBrains Mono, monospace';
         lcdCtx.textAlign = 'center';
-        lcdCtx.fillText(state.Lecture RoomName + ' · Lecture Room STATUS', 256, 52);
+        lcdCtx.fillText(state.classroomName + ' · Lecture Room STATUS', 256, 52);
 
         lcdCtx.fillStyle = occupied ? '#fda4af' : '#86efac';
         lcdCtx.font = 'bold 54px JetBrains Mono, monospace';
@@ -516,7 +518,7 @@
 
       const lcdBezel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.96), trimMat);
       lcdBezel.position.set(4.62, 2.52, -2.5);
-      Lecture RoomGroup.add(lcdBezel);
+      classroomGroup.add(lcdBezel);
 
       const lcdScreen = new THREE.Mesh(
         new THREE.PlaneGeometry(0.90, 0.28),
@@ -524,7 +526,7 @@
       );
       lcdScreen.rotation.y = Math.PI / 2;
       lcdScreen.position.set(4.665, 2.52, -2.5);
-      Lecture RoomGroup.add(lcdScreen);
+      classroomGroup.add(lcdScreen);
 
       // =======================================================================
       // INTERIOR ILI9341 TFT DASHBOARD & PUSH BUTTON BESIDE DOOR
@@ -542,13 +544,13 @@
         tftCtx.fillStyle = '#0f172a';
         tftCtx.font = 'bold 34px Inter, sans-serif';
         tftCtx.textAlign = 'left';
-        tftCtx.fillText(state.Lecture RoomName, 20, 44);
+        tftCtx.fillText(state.classroomName, 20, 44);
 
         tftCtx.fillStyle = '#64748b';
         tftCtx.font = '600 16px JetBrains Mono, monospace';
         tftCtx.fillText(state.currentSubject, 20, 72);
 
-        const occ = state.Lecture RoomOccupied;
+        const occ = state.classroomOccupied;
         tftCtx.fillStyle = occ ? '#ffe4e6' : '#dcfce7';
         tftCtx.fillRect(430, 16, 190, 44);
         tftCtx.fillStyle = occ ? '#be123c' : '#15803d';
@@ -598,7 +600,7 @@
 
         let advice = 'Lecture Room is available for use.';
         if (state.alarmState) advice = 'Warning: High temperature!';
-        else if (!state.Lecture RoomOccupied) advice = 'Lecture Room is available for use.';
+        else if (!state.classroomOccupied) advice = 'Lecture Room is available for use.';
         else if (state.ac) advice = 'Lecture Room occupied. Cooling active.';
         else if (state.light) advice = 'Lecture Room occupied. Lighting active.';
         else advice = 'Lecture Room is currently in use.';
@@ -615,7 +617,7 @@
 
       const tftHousing = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, 0.72), trimMat);
       tftHousing.position.set(4.37, 1.55, -1.45);
-      Lecture RoomGroup.add(tftHousing);
+      classroomGroup.add(tftHousing);
 
       const tftScreenMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(0.66, 0.50),
@@ -623,12 +625,12 @@
       );
       tftScreenMesh.rotation.y = -Math.PI / 2;
       tftScreenMesh.position.set(4.335, 1.55, -1.45);
-      Lecture RoomGroup.add(tftScreenMesh);
+      classroomGroup.add(tftScreenMesh);
 
       // Physical 3D Wall Push Button right below the TFT screen (Toggles Curtain)
       const wallButtonGroup = new THREE.Group();
       wallButtonGroup.position.set(4.38, 1.08, -1.45);
-      Lecture RoomGroup.add(wallButtonGroup);
+      classroomGroup.add(wallButtonGroup);
 
       const btnPlate = new THREE.Mesh(
         new THREE.BoxGeometry(0.03, 0.16, 0.16),
@@ -661,14 +663,14 @@
         const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 4.1, 12), trimMat);
         rod.rotation.x = Math.PI / 2;
         rod.position.set(-4.32, 2.86, winZ);
-        Lecture RoomGroup.add(rod);
+        classroomGroup.add(rod);
 
         [-1, 1].forEach(side => {
           const panel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.85, 1.95), curtainMat);
           panel.position.set(-4.32, 1.92, winZ + side * 0.975);
           panel.userData = { baseZ: winZ, side };
           panel.castShadow = true;
-          Lecture RoomGroup.add(panel);
+          classroomGroup.add(panel);
           curtainPanels.push(panel);
         });
       });
@@ -678,19 +680,19 @@
         new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
       );
       acBody.position.set(2.8, 2.85, -4.28);
-      Lecture RoomGroup.add(acBody);
+      classroomGroup.add(acBody);
 
       const acLedMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
       const acLed = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.02), acLedMat);
       acLed.position.set(3.35, 2.76, -4.13);
-      Lecture RoomGroup.add(acLed);
+      classroomGroup.add(acLed);
 
       const acAirGroup = new THREE.Group();
       acAirGroup.position.set(2.8, 2.62, -4.10);
       acAirGroup.visible = false;
-      Lecture RoomGroup.add(acAirGroup);
+      classroomGroup.add(acAirGroup);
 
-      const vent = mesh(Lecture RoomGroup, 1.2, 0.07, 0.17, 2.8, 2.67, -4.12, 0x334155);
+      const vent = mesh(classroomGroup, 1.2, 0.07, 0.17, 2.8, 2.67, -4.12, 0x334155);
       const particles = [];
       for (let i = 0; i < 42; i++) {
         const m = new THREE.Mesh(
@@ -713,10 +715,10 @@
       }
 
       // High-Temp Beacon Alarm on Front-Right Wall
-      const beacon = mesh(Lecture RoomGroup, 0.22, 0.18, 0.2, 3.8, 2.9, -4.28, 0x991b1b);
+      const beacon = mesh(classroomGroup, 0.22, 0.18, 0.2, 3.8, 2.9, -4.28, 0x991b1b);
       const red = new THREE.PointLight(0xff2222, 0, 7);
       red.position.set(0, 2.8, 0);
-      Lecture RoomGroup.add(red);
+      classroomGroup.add(red);
 
       // =======================================================================
       // 6×5 ARM-TABLE CHAIRS (30 Lecture Tablet-Arm Chairs)
@@ -770,7 +772,7 @@
           const cz = startZ + r * spacingZ;
           const chair = createArmTableChair();
           chair.position.set(cx, 0, cz);
-          Lecture RoomGroup.add(chair);
+          classroomGroup.add(chair);
           chairPositions.push(new THREE.Vector3(cx, 0, cz));
         }
       }
@@ -779,7 +781,7 @@
       // ARTICULATED 3D STICKMAN WALK-IN, SIT & WALK-OUT SYSTEM
       // =======================================================================
       const stickmenGroup = new THREE.Group();
-      Lecture RoomGroup.add(stickmenGroup);
+      classroomGroup.add(stickmenGroup);
       const stickmenList = [];
       let prevOccupiedForWalk = false;
       let prevMotionForWalk = false;
@@ -1065,10 +1067,10 @@
       // =======================================================================
       let lastBoard = '';
 
-      function updateLecture RoomScreen() {
+      function updateClassroomScreen() {
         // Screen turns ON when motion is detected / students are inside, and OFF when motion stops
-        const screenOn = state.motion || state.Lecture RoomOccupied;
-        const key = screenOn ? `ON|${state.Lecture RoomName}|${state.currentSubject}` : 'OFF';
+        const screenOn = state.motion || state.classroomOccupied;
+        const key = screenOn ? `ON|${state.classroomName}|${state.currentSubject}` : 'OFF';
         if (key === lastBoard) return;
         lastBoard = key;
 
@@ -1090,7 +1092,7 @@
         wbCtx.fillStyle = '#0f172a';
         wbCtx.font = 'bold 64px Inter, sans-serif';
         wbCtx.textAlign = 'left';
-        wbCtx.fillText(state.Lecture RoomName, 52, 118, 920);
+        wbCtx.fillText(state.classroomName, 52, 118, 920);
 
         // Course / Subject Name
         wbCtx.fillStyle = '#0369a1';
@@ -1111,16 +1113,16 @@
       function refresh() {
         state.doorOpen = state.doorPercent > state.DOOR_THRESHOLD;
 
-        if (state.Lecture RoomOccupied && !prevOccupiedForWalk) {
+        if (state.classroomOccupied && !prevOccupiedForWalk) {
           triggerStickmenWalkIn();
-        } else if (!state.Lecture RoomOccupied && prevOccupiedForWalk) {
+        } else if (!state.classroomOccupied && prevOccupiedForWalk) {
           triggerStickmenWalkOut();
         }
-        prevOccupiedForWalk = state.Lecture RoomOccupied;
+        prevOccupiedForWalk = state.classroomOccupied;
 
         drawExteriorLCD();
         drawInteriorTFT();
-        updateLecture RoomScreen();
+        updateClassroomScreen();
       }
 
       function local() {
@@ -1133,11 +1135,11 @@
         // Motion ON -> OFF     -> AVAILABLE (stickmen walk out)
         // Door open + no motion -> AVAILABLE
         if (state.motion) {
-          state.Lecture RoomOccupied = true;
+          state.classroomOccupied = true;
         } else if (prevMotionForWalk) {
-          state.Lecture RoomOccupied = false;
+          state.classroomOccupied = false;
         } else if (state.doorOpen) {
-          state.Lecture RoomOccupied = false;
+          state.classroomOccupied = false;
         }
         prevMotionForWalk = state.motion;
 
@@ -1145,7 +1147,7 @@
         if (state.acManualMode) {
           state.ac = state.acManualState;
         } else {
-          state.ac = state.validDht && state.Lecture RoomOccupied && (state.temperature >= state.AC_TARGET);
+          state.ac = state.validDht && state.classroomOccupied && (state.temperature >= state.AC_TARGET);
         }
 
         // Room Light Auto Control (BK 1 logic):
@@ -1230,7 +1232,7 @@
       local();
       return {
         state,
-        group: Lecture RoomGroup,
+        group: classroomGroup,
         local,
         refresh,
         tick,
@@ -1396,7 +1398,7 @@
         // sketch.ino: BLYNK_WRITE(V13) sets ALARM_TEMP (the CSV still calls V13 "Door Threshold")
         if (Number.isFinite(v13) && !held('ALARM_TEMP')) s.ALARM_TEMP = v13;
         if (Number.isFinite(v14) && v14 > 0) { s.LIGHT_TIMEOUT = v14 * 1000; s._timeoutSource = 'Blynk V14'; }
-        if (data.V15) s.Lecture RoomName = String(data.V15);
+        if (data.V15) s.classroomName = String(data.V15);
         if (data.V16) s.currentSubject = String(data.V16);
         for (const [k, n] of Object.entries({ motion: 3, ac: 6, light: 7, curtainOpen: 8, alarmState: 9, acManualMode: 17, lightManualMode: 19 })) {
           if (data['V' + n] !== undefined && !held(k)) s[k] = Number(data['V' + n]) === 1;
@@ -1408,7 +1410,7 @@
         // motion -> OCCUPIED, and it stays OCCUPIED (V5) after the PIR pulse ends
         // until the door is opened with no motion -> AVAILABLE.
         if (s.motion) s.lastMotionTime = performance.now();
-        s.Lecture RoomOccupied = s.motion || v6Occ;
+        s.classroomOccupied = s.motion || v6Occ;
         s._prevCloudMotion = s.motion;
 
         online = true;
@@ -1459,7 +1461,7 @@
         else if (SENSOR_KEYS.includes(key)) { s.remoteOverride = true; s._hold.remoteOverride = now + 6000; }
         if (key === 'motion') {
           s.motion = val;
-          s.Lecture RoomOccupied = val;
+          s.classroomOccupied = val;
           s._prevCloudMotion = val;
           s._hold.motion = now + 4000;
           if (val) s.lastMotionTime = now;
@@ -1523,7 +1525,7 @@
       rooms[i].local();
       hud();
       if (['light', 'ac', 'lightAuto', 'acAuto', 'curtainOpen', 'motion'].includes(key)) {
-        $('feedback').textContent = `${s.Lecture RoomName} · ${key} ${typeof val === 'boolean' ? (val ? 'ON' : 'OFF') : val}`;
+        $('feedback').textContent = `${s.classroomName} · ${key} ${typeof val === 'boolean' ? (val ? 'ON' : 'OFF') : val}`;
       }
     }
     window.roomCommand = roomCommand;
@@ -1549,11 +1551,11 @@
           <!-- Room Identity & Editable Name / Course -->
           <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-white">${s.Lecture RoomName} · ${isBk1 ? 'Wokwi & Blynk Linked' : 'Independent System'}</span>
+              <span class="text-xs font-bold text-white">${s.classroomName} · ${isBk1 ? 'Wokwi & Blynk Linked' : 'Independent System'}</span>
               <span id="occ${i}" class="px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
             </div>
             <div class="grid grid-cols-2 gap-1.5">
-              <input id="rn${i}" placeholder="Lecture Room" value="${s.Lecture RoomName}"
+              <input id="rn${i}" placeholder="Lecture Room" value="${s.classroomName}"
                 class="bg-slate-950/80 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-400">
               <input id="sub${i}" placeholder="Course" value="${s.currentSubject}"
                 class="bg-slate-950/80 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-400">
@@ -1734,17 +1736,17 @@
 
     function rename(i) {
       const s = rooms[i].state;
-      s.Lecture RoomName = $('rn' + i).value.trim() || s.Lecture RoomName;
+      s.classroomName = $('rn' + i).value.trim() || s.classroomName;
       s.currentSubject = $('sub' + i).value.trim() || s.currentSubject;
       rooms[i].refresh();
       hud();
-      $('feedback').textContent = `Updated screen: ${s.Lecture RoomName} — ${s.currentSubject}`;
+      $('feedback').textContent = `Updated screen: ${s.classroomName} — ${s.currentSubject}`;
     }
     window.rename = rename;
 
     function hud() {
       // Update top-left BK 1 quick occupancy badge
-      const bk1Occ = rooms[0].state.Lecture RoomOccupied;
+      const bk1Occ = rooms[0].state.classroomOccupied;
       const topPill = $('occupancy-pill');
       const topDot = $('status-dot');
       if (bk1Occ) {
@@ -1765,8 +1767,8 @@
 
       const occBadge = $('occ' + i);
       if (occBadge) {
-        occBadge.textContent = s.Lecture RoomOccupied ? 'OCCUPIED' : 'AVAILABLE';
-        occBadge.className = s.Lecture RoomOccupied
+        occBadge.textContent = s.classroomOccupied ? 'OCCUPIED' : 'AVAILABLE';
+        occBadge.className = s.classroomOccupied
           ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40'
           : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
 
@@ -1838,8 +1840,8 @@
       const mobileHTML = rooms.map(r => {
         const rs = r.state;
         return `<div class="mobile-room">
-          <strong style="float:right;color:${rs.Lecture RoomOccupied ? '#be123c' : '#15803d'}">${rs.Lecture RoomOccupied ? 'OCCUPIED' : 'AVAILABLE'}</strong>
-          <b>${rs.Lecture RoomName}</b><small>${rs.currentSubject}</small>
+          <strong style="float:right;color:${rs.classroomOccupied ? '#be123c' : '#15803d'}">${rs.classroomOccupied ? 'OCCUPIED' : 'AVAILABLE'}</strong>
+          <b>${rs.classroomName}</b><small>${rs.currentSubject}</small>
           ${stage >= 2 ? `<div class="mobile-grid">
             <div><small>Temperature</small><b>${rs.temperature.toFixed(1)} °C</b></div>
             <div><small>Humidity</small><b>${rs.humidity.toFixed(1)} %</b></div>
@@ -1871,10 +1873,10 @@
         pc.fillRect(24, y, 464, stage >= 2 ? 350 : 100);
         pc.fillStyle = '#0f172a';
         pc.font = 'bold 28px Inter, Arial, sans-serif';
-        pc.fillText(rs.Lecture RoomName, 40, y + 40);
-        pc.fillStyle = rs.Lecture RoomOccupied ? '#be123c' : '#15803d';
+        pc.fillText(rs.classroomName, 40, y + 40);
+        pc.fillStyle = rs.classroomOccupied ? '#be123c' : '#15803d';
         pc.font = 'bold 24px JetBrains Mono, monospace';
-        pc.fillText(rs.Lecture RoomOccupied ? 'OCCUPIED' : 'AVAILABLE', 310, y + 40);
+        pc.fillText(rs.classroomOccupied ? 'OCCUPIED' : 'AVAILABLE', 310, y + 40);
         pc.fillStyle = '#64748b';
         pc.font = '20px Inter, Arial, sans-serif';
         pc.fillText(rs.currentSubject, 40, y + 72);
@@ -2019,8 +2021,8 @@
         tooltip.style.left = `${e.clientX + 14}px`;
         tooltip.style.top = `${e.clientY + 14}px`;
         tooltip.textContent = hit.object.name === 'Lecture RoomDoor'
-          ? `${s.Lecture RoomName} · Click Door to ${s.doorOpen ? 'CLOSE' : 'OPEN'} (${Math.round(s.doorPercent)}%)`
-          : `${s.Lecture RoomName} · Click Wall Button to ${s.curtainOpen ? 'CLOSE' : 'OPEN'} Curtains`;
+          ? `${s.classroomName} · Click Door to ${s.doorOpen ? 'CLOSE' : 'OPEN'} (${Math.round(s.doorPercent)}%)`
+          : `${s.classroomName} · Click Wall Button to ${s.curtainOpen ? 'CLOSE' : 'OPEN'} Curtains`;
       } else {
         renderer.domElement.style.cursor = 'grab';
         tooltip.classList.add('hidden');
@@ -2146,7 +2148,7 @@
         cards.push(`
           <div class="glass-panel rounded-2xl px-4 py-2.5 shadow-2xl w-72 border-amber-400/40">
             <div class="flex items-center justify-between gap-3">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">${s.Lecture RoomName} · Light auto-off</span>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">${s.classroomName} · Light auto-off</span>
               <span class="font-mono text-xl font-bold text-white">${big}</span>
             </div>
             <div class="mt-1.5 h-1.5 rounded-full bg-slate-700 overflow-hidden">
