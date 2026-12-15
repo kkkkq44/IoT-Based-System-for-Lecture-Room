@@ -11,4 +11,3 @@ ESP32 smart classroom simulated in Wokwi, synced through Blynk, with a 3D digita
 
 Code viewer: https://YOUR-USERNAME.github.io/YOUR-REPO/
 3D digital twin: https://YOUR-USERNAME.github.io/YOUR-REPO/twin.html
-(after enabling GitHub Pages)
