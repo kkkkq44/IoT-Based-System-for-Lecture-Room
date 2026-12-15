@@ -1,0 +1,16 @@
+﻿Protocol / Interface,Component,Configuration,Function
+I2C,LCD2004,"SDA: GPIO 21, SCL: GPIO 22, Address: 0x27",Display lecture room availability
+SPI,ILI9341 TFT,"SCK: GPIO 18, MISO: GPIO 19, MOSI: GPIO 23, CS: GPIO 5, DC: GPIO 16, RST: GPIO 17",Display environmental data and equipment status
+UART,Serial Monitor,"TX0, RX0, Baud Rate: 115200 bps",System debugging and connection monitoring
+Single-wire Digital,DHT22,GPIO 4,Measure temperature and humidity
+ADC,LDR Sensor,"GPIO 34, 12-bit resolution",Measure environmental brightness
+ADC,Slide Potentiometer,"GPIO 35, 12-bit resolution",Determine door position
+Digital Input,PIR Sensor,GPIO 27,Detect human motion
+Digital Input,Push Button,"GPIO 32, INPUT_PULLUP",Manually control the curtain
+Digital Output,Red LED,GPIO 25,Indicate lighting status
+Digital Output,Green LED,GPIO 26,Indicate air-conditioning status
+PWM,Servo Motor,"GPIO 33, 50 Hz",Control curtain position
+Tone Signal,Buzzer,"GPIO 13, 2000 Hz",Generate a high-temperature warning
+Wi-Fi,ESP32,SSID: Wokwi-GUEST,Establish wireless network connection
+Blynk Protocol,Blynk Cloud,"TCP Port 80, Virtual Pins V0–V21",Enable remote monitoring and control
+HTTP REST API,HTML Digital Twin,Blynk Cloud API,Synchronise lecture room data and control commands
