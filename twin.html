@@ -1,0 +1,2227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BK 1 Smart Classroom + Teachers' Office · Digital Twin v5</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 9999px;
+    }
+    input[type="range"] {
+      accent-color: #38bdf8;
+    }
+    #phoneText {
+      background: white;
+      color: #0f172a;
+      border-radius: 8px;
+      padding: 10px;
+      white-space: normal;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    #phoneText small {
+      color: #64748b;
+    }
+    .mobile-room {
+      background: #f1f5f9;
+      padding: 10px;
+      margin-bottom: 8px;
+      border-radius: 5px;
+    }
+    .mobile-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      padding: 10px 0;
+    }
+    .mobile-act {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .mobile-act > div {
+      background: #f1f5f9;
+      padding: 5px;
+    }
+    #phoneControls[hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Hover Tooltip for 3D Interactive Objects (Door & Curtain Button) -->
+  <div id="hover-tooltip" class="pointer-events-none fixed z-30 hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/95 text-sky-300 border border-sky-400/40 shadow-lg">
+    Click to interact
+  </div>
+
+  <!-- Left Header, Mode Status & Office Demo Panel -->
+  <div id="left" class="fixed top-3 left-3 z-20 flex flex-col gap-2 max-w-[92vw] sm:max-w-sm">
+    <div class="glass-panel rounded-xl px-4 py-3 shadow-xl">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" id="status-dot"></span>
+            <h1 class="text-sm font-bold tracking-tight text-white">Smart Classroom · BK 1 &amp; Teachers' Office</h1>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">BK 1 (Wokwi/Blynk) · Teachers' Office</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="occupancy-pill" class="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            AVAILABLE
+          </span>
+          <button id="left-collapse" title="Minimise / expand panel"
+            onclick="const b=document.getElementById('left-body');b.hidden=!b.hidden;this.textContent=b.hidden?'+':'−';"
+            class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-bold leading-none text-slate-200">−</button>
+        </div>
+      </div>
+
+      <div id="left-body">
+
+      <!-- Mode Switcher for BK 1: Local Sim vs Blynk Cloud -->
+      <div class="mt-2.5 pt-2 border-t border-slate-700/60 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex rounded-lg bg-slate-950/70 p-0.5 border border-slate-700/70">
+          <button id="local" class="px-2.5 py-1 rounded-md text-xs font-semibold transition bg-sky-500 text-slate-950">
+            Local Sim
+          </button>
+          <button id="connect" class="px-2.5 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white">
+            Blynk Cloud
+          </button>
+        </div>
+        <span id="status" class="text-[11px] font-mono text-sky-300">BK 1 · Local Sim</span>
+      </div>
+
+      <!-- Collapsible Blynk Token Bar -->
+      <div id="blynk-config-row" class="mt-2 hidden flex items-center gap-1.5">
+        <input id="token" type="password" autocomplete="off"
+          class="w-full bg-slate-950/80 border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-sky-400"
+          placeholder="Blynk Auth Token" />
+        <button id="btn-sync-now" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-semibold text-white shrink-0">
+          Sync
+        </button>
+      </div>
+
+      <!-- Alarm Audio & Teachers' Office Phone Demo Presets -->
+      <div class="mt-2.5 pt-2 border-t border-slate-700/60 flex items-center justify-between text-[11px]">
+        <label class="flex items-center gap-1.5 cursor-pointer text-slate-300">
+          <input id="sound" type="checkbox" checked class="rounded border-slate-600"> Alarm sound <span id="alarmSoundTemp">(&gt;50°C)</span>
+        </label>
+        <span id="demoStatus" class="font-mono text-slate-400">Office Demo Standby</span>
+      </div>
+
+      <div class="mt-2 grid grid-cols-4 gap-1">
+        <button onclick="demo(1)" class="px-1.5 py-1 rounded-lg bg-slate-800/90 hover:bg-sky-900/60 border border-slate-700 text-[11px] font-semibold text-slate-200">1 · Avail</button>
+        <button onclick="demo(2)" class="px-1.5 py-1 rounded-lg bg-slate-800/90 hover:bg-sky-900/60 border border-slate-700 text-[11px] font-semibold text-slate-200">2 · Detail</button>
+        <button onclick="demo(3)" class="px-1.5 py-1 rounded-lg bg-slate-800/90 hover:bg-sky-900/60 border border-slate-700 text-[11px] font-semibold text-slate-200">3 · Light+</button>
+        <button onclick="demo(4)" class="px-1.5 py-1 rounded-lg bg-slate-800/90 hover:bg-sky-900/60 border border-slate-700 text-[11px] font-semibold text-slate-200">4 · Light-</button>
+      </div>
+      <small id="feedback" class="block mt-1.5 text-[11px] font-mono text-emerald-300" aria-live="polite"></small>
+      <!-- Mobile Phone Twin Overlay (Teachers' Office) -->
+      <section id="phonePanel" hidden class="mt-2 p-2.5 rounded-xl border border-slate-700 bg-slate-900/70">
+        <h3 class="text-xs font-bold text-sky-300 mb-1.5">Smart Classroom · Mobile Dashboard</h3>
+        <div id="phoneText"></div>
+        <div id="phoneControls" class="flex flex-wrap gap-1 mt-2">
+          <button onclick="phoneLight(true)" class="px-2 py-1 rounded bg-slate-800 border border-slate-600 text-[11px]">Light ON</button>
+          <button onclick="phoneLight(false)" class="px-2 py-1 rounded bg-slate-800 border border-slate-600 text-[11px]">Light OFF</button>
+          <button onclick="phoneLightAuto()" class="px-2 py-1 rounded bg-slate-800 border border-slate-600 text-[11px]">Light AUTO</button>
+          <button onclick="roomCommand(0,'ac',!rooms[0].state.ac)" class="px-2 py-1 rounded bg-slate-800 border border-slate-600 text-[11px]">AC</button>
+          <button onclick="roomCommand(0,'acAuto',true)" class="px-2 py-1 rounded bg-slate-800 border border-slate-600 text-[11px]">AC AUTO</button>
+          <button onclick="roomCommand(0,'curtainOpen',!rooms[0].state.curtainOpen)" class="px-2 py-1 rounded bg-slate-800 border border-slate-600 text-[11px]">Curtain</button>
+        </div>
+        <button class="mt-2 w-full py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold" onclick="this.parentElement.hidden=true;phone.visible=false;stage=0">Close phone</button>
+      </section>
+      </div><!-- /left-body -->
+    </div>
+  </div>
+
+  <!-- Right Toggleable Clean Control & Sensor Drawer (BK 1) -->
+  <button id="toggle-drawer" class="fixed top-3 right-3 z-30 glass-panel px-3 py-2 rounded-xl text-xs font-semibold text-white hover:border-sky-400 transition shadow-lg">
+    Controls &amp; Sensors
+  </button>
+
+  <aside id="right" class="fixed top-14 right-3 z-20 w-[90vw] sm:w-80 max-h-[calc(100vh-7.2rem)] overflow-y-auto custom-scroll glass-panel rounded-2xl p-4 shadow-2xl space-y-3">
+    <div id="panels"></div>
+  </aside>
+
+  <!-- Red screen-edge alarm flash (visible from any camera angle when a room is above 50°C) -->
+  <style>
+    @keyframes alarmPulse {
+      0%, 100% { box-shadow: inset 0 0 60px 10px rgba(239, 68, 68, 0.25); }
+      50%      { box-shadow: inset 0 0 160px 40px rgba(239, 68, 68, 0.75); }
+    }
+    #alarm-vignette { animation: alarmPulse 0.9s ease-in-out infinite; }
+  </style>
+  <div id="alarm-vignette" class="hidden pointer-events-none fixed inset-0 z-10"></div>
+
+  <!-- Top-center light auto-off countdown (duration follows Blynk V14 light_timeout) -->
+  <div id="lightTimerHud" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-none"></div>
+
+  <!-- Bottom Scene & Camera Navigation Bar (For Video Demo Recording) -->
+  <button id="hideUI" class="fixed bottom-3 right-3 z-40 glass-panel px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:border-sky-400 transition shadow-lg">
+    Hide UI
+  </button>
+
+  <div id="navigation" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[95vw] sm:w-auto max-w-[82vw]">
+    <div class="glass-panel rounded-2xl p-2 shadow-2xl flex flex-wrap items-center justify-center gap-2">
+      <div class="flex items-center gap-1.5 pl-1">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Scene</span>
+        <select id="scene" onchange="selectScene(this.value)" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-sky-400">
+          <option value="building">Building</option>
+          <option value="bk0">BK 1</option>
+          <option value="office">Teachers' Office</option>
+        </select>
+      </div>
+      <div class="h-5 w-px bg-slate-700/80 hidden sm:block"></div>
+      <div id="cams" class="flex flex-wrap items-center justify-center gap-1"></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    // =========================================================================
+    // 1. THREE.JS SCENE, RENDERER, CAMERA & GLOBAL LIGHTING SETUP
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+    scene.fog = new THREE.FogExp2(0x0f172a, 0.006);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 150);
+    camera.position.set(10.5, 8.2, 11.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.minDistance = 1.2;
+    controls.maxDistance = 65;
+    controls.target.set(0, 1.3, 0);
+
+    // Global Ambient & Sunlight
+    const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.35);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+    sunLight.position.set(-12, 8, 2);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 35;
+    const d = 14;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    // Corridor Light outside (+X side)
+    const corridorLight = new THREE.PointLight(0xe2e8f0, 0.45, 8);
+    corridorLight.position.set(6.5, 3.0, -2.5);
+    scene.add(corridorLight);
+
+    function mesh(parent, w, h, d, x, y, z, color) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color })
+      );
+      m.position.set(x, y, z);
+      parent.add(m);
+      return m;
+    }
+
+    // =========================================================================
+    // 2. REUSABLE CLASSROOM FACTORY (Preserves All Existing 3D Models & Geometry)
+    // =========================================================================
+    function room(x, z, rotation, name, subject, isWokwiRoom = false) {
+      const state = {
+        isWokwiRoom,
+        classroomName: name,
+        currentSubject: subject,
+        temperature: 27.5,
+        humidity: 62.0,
+        validDht: true,
+        brightness: 45,
+        motion: false,
+        lastMotionTime: 0,
+        doorPercent: 0,
+        doorOpen: false,
+        classroomOccupied: false,
+        autoDoorPulseUntil: 0,
+        ac: false,
+        light: false,
+        curtainOpen: false,
+        alarmState: false,
+        acManualMode: false,
+        acManualState: false,
+        lightManualMode: false,
+        lightManualState: false,
+        AC_TARGET: 26.0,
+        ALARM_TEMP: 50.0,
+        DOOR_THRESHOLD: 50.0,
+        LIGHT_TARGET: 70,
+        LIGHT_TIMEOUT: 12000
+      };
+
+      const ceilingPointLights = [];
+      const ceilingPanelMeshes = [];
+      const classroomGroup = new THREE.Group();
+      scene.add(classroomGroup);
+      classroomGroup.position.set(x, 0, z);
+      classroomGroup.rotation.y = rotation;
+
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.78 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+
+      // Main Classroom Floor (9.0m x 9.0m)
+      const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.2, 9.0), floorMat);
+      floorMesh.position.set(0, -0.1, 0);
+      floorMesh.receiveShadow = true;
+      classroomGroup.add(floorMesh);
+
+      const gridHelper = new THREE.GridHelper(9, 18, 0x94a3b8, 0xe2e8f0);
+      gridHelper.position.y = 0.005;
+      classroomGroup.add(gridHelper);
+
+      // Front Wall (-Z = -4.5) with Whiteboard & Lecturer Podium
+      const frontWall = new THREE.Mesh(new THREE.BoxGeometry(9.2, 3.4, 0.2), wallMat);
+      frontWall.position.set(0, 1.7, -4.5);
+      frontWall.receiveShadow = true;
+      classroomGroup.add(frontWall);
+
+      const wbFrame = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.45, 0.06), trimMat);
+      wbFrame.position.set(-0.3, 1.75, -4.38);
+      classroomGroup.add(wbFrame);
+
+      const wbCanvas = document.createElement('canvas');
+      wbCanvas.width = 1024;
+      wbCanvas.height = 340;
+      const wbCtx = wbCanvas.getContext('2d');
+      const wbTex = new THREE.CanvasTexture(wbCanvas);
+      const wbSurface = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.25, 1.32),
+        new THREE.MeshBasicMaterial({ map: wbTex })
+      );
+      wbSurface.position.set(-0.3, 1.75, -4.345);
+      classroomGroup.add(wbSurface);
+
+      // Lecturer Podium
+      const podium = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 1.05, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.55 })
+      );
+      podium.position.set(1.2, 0.525, -3.2);
+      podium.castShadow = true;
+      podium.receiveShadow = true;
+      classroomGroup.add(podium);
+
+      // Back Wall (+Z = +4.5, cutaway height 1.1m)
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(9.2, 1.1, 0.2), wallMat);
+      backWall.position.set(0, 0.55, 4.5);
+      backWall.receiveShadow = true;
+      classroomGroup.add(backWall);
+
+      // Left Window Wall (-X = -4.5) with 2 Large Windows + Outdoor Sky Backdrop + Window Daylight Emitter
+      const leftWallBottom = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.0, 9.0), wallMat);
+      leftWallBottom.position.set(-4.5, 0.5, 0);
+      classroomGroup.add(leftWallBottom);
+
+      const leftWallTop = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 9.0), wallMat);
+      leftWallTop.position.set(-4.5, 3.1, 0);
+      classroomGroup.add(leftWallTop);
+
+      [-4.35, 0, 4.35].forEach(zPos => {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.8, 0.35), wallMat);
+        pillar.position.set(-4.5, 1.9, zPos);
+        classroomGroup.add(pillar);
+      });
+
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xbae6fd,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.2,
+        transparent: true,
+        opacity: 0.32,
+        roughness: 0.1
+      });
+      const windowDaylights = [];
+      [-2.15, 2.15].forEach(zPos => {
+        const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 1.8), glassMat);
+        glass.rotation.y = Math.PI / 2;
+        glass.position.set(-4.5, 1.9, zPos);
+        classroomGroup.add(glass);
+
+        const winLight = new THREE.PointLight(0xfffbeb, 0.6, 9.5);
+        winLight.position.set(-3.8, 2.1, zPos);
+        classroomGroup.add(winLight);
+        windowDaylights.push(winLight);
+      });
+
+      const skyBackdropMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const skyBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.5), skyBackdropMat);
+      skyBackdrop.rotation.y = Math.PI / 2;
+      skyBackdrop.position.set(-5.6, 2.2, 0);
+      classroomGroup.add(skyBackdrop);
+
+      // Right Corridor Wall (+X = +4.5) with Doorway Opening at Z: -3.05 to -1.95
+      const rightWallFront = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 1.45), wallMat);
+      rightWallFront.position.set(4.5, 1.7, -3.775);
+      rightWallFront.castShadow = true;
+      rightWallFront.receiveShadow = true;
+      classroomGroup.add(rightWallFront);
+
+      const rightWallBack = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 6.45), wallMat);
+      rightWallBack.position.set(4.5, 1.7, 1.275);
+      rightWallBack.castShadow = true;
+      rightWallBack.receiveShadow = true;
+      classroomGroup.add(rightWallBack);
+
+      const rightWallHeader = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.2, 1.1), wallMat);
+      rightWallHeader.position.set(4.5, 2.8, -2.5);
+      rightWallHeader.castShadow = true;
+      classroomGroup.add(rightWallHeader);
+
+      // Door Frame Trim
+      const doorFrameTop = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 1.18), trimMat);
+      doorFrameTop.position.set(4.5, 2.22, -2.5);
+      classroomGroup.add(doorFrameTop);
+
+      [-3.06, -1.94].forEach(zPos => {
+        const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.24, 0.08), trimMat);
+        jamb.position.set(4.5, 1.12, zPos);
+        classroomGroup.add(jamb);
+      });
+
+      // Ceiling Light Fixtures (2x2 Grid)
+      [[-2.0, -1.8], [2.0, -1.8], [-2.0, 1.8], [2.0, 1.8]].forEach(([lx, lz]) => {
+        const fixture = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 0.06, 0.45),
+          new THREE.MeshBasicMaterial({ color: 0x334155 })
+        );
+        fixture.position.set(lx, 3.35, lz);
+        classroomGroup.add(fixture);
+        ceilingPanelMeshes.push(fixture);
+
+        const ptLight = new THREE.PointLight(0xfef3c7, 0.0, 9.5);
+        ptLight.position.set(lx, 3.15, lz);
+        classroomGroup.add(ptLight);
+        ceilingPointLights.push(ptLight);
+      });
+
+      // =======================================================================
+      // OPAQUE SOLID DOOR (Clickable 0° - 90° Swing)
+      // =======================================================================
+      const doorPivot = new THREE.Group();
+      doorPivot.position.set(4.45, 0, -3.02);
+      classroomGroup.add(doorPivot);
+
+      const doorLeafMat = new THREE.MeshStandardMaterial({
+        color: 0x7c2d12,
+        roughness: 0.45,
+        metalness: 0.05
+      });
+      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.18, 1.04), doorLeafMat);
+      doorLeaf.position.set(0, 1.09, 0.52);
+      doorLeaf.castShadow = true;
+      doorLeaf.receiveShadow = true;
+      doorLeaf.name = 'ClassroomDoor';
+      doorPivot.add(doorLeaf);
+
+      const handleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
+      const handleOut = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.14), handleMat);
+      handleOut.position.set(0.06, 1.02, 0.90);
+      handleOut.name = 'ClassroomDoor';
+      doorPivot.add(handleOut);
+
+      const handleIn = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.14), handleMat);
+      handleIn.position.set(-0.06, 1.02, 0.90);
+      handleIn.name = 'ClassroomDoor';
+      doorPivot.add(handleIn);
+
+      // =======================================================================
+      // EXTERIOR LCD 2004 ABOVE DOOR
+      // =======================================================================
+      const lcdCanvas = document.createElement('canvas');
+      lcdCanvas.width = 512;
+      lcdCanvas.height = 160;
+      const lcdCtx = lcdCanvas.getContext('2d');
+      const lcdTex = new THREE.CanvasTexture(lcdCanvas);
+
+      function drawExteriorLCD() {
+        const occupied = state.classroomOccupied;
+        lcdCtx.fillStyle = occupied ? '#3b0712' : '#052e16';
+        lcdCtx.fillRect(0, 0, 512, 160);
+
+        lcdCtx.strokeStyle = occupied ? '#f43f5e' : '#22c55e';
+        lcdCtx.lineWidth = 8;
+        lcdCtx.strokeRect(6, 6, 500, 148);
+
+        lcdCtx.fillStyle = '#cbd5e1';
+        lcdCtx.font = 'bold 24px JetBrains Mono, monospace';
+        lcdCtx.textAlign = 'center';
+        lcdCtx.fillText(state.classroomName + ' · CLASSROOM STATUS', 256, 52);
+
+        lcdCtx.fillStyle = occupied ? '#fda4af' : '#86efac';
+        lcdCtx.font = 'bold 54px JetBrains Mono, monospace';
+        lcdCtx.fillText(occupied ? 'OCCUPIED' : 'AVAILABLE', 256, 118);
+
+        lcdTex.needsUpdate = true;
+      }
+
+      const lcdBezel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.96), trimMat);
+      lcdBezel.position.set(4.62, 2.52, -2.5);
+      classroomGroup.add(lcdBezel);
+
+      const lcdScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.90, 0.28),
+        new THREE.MeshBasicMaterial({ map: lcdTex })
+      );
+      lcdScreen.rotation.y = Math.PI / 2;
+      lcdScreen.position.set(4.665, 2.52, -2.5);
+      classroomGroup.add(lcdScreen);
+
+      // =======================================================================
+      // INTERIOR ILI9341 TFT DASHBOARD & PUSH BUTTON BESIDE DOOR
+      // =======================================================================
+      const tftCanvas = document.createElement('canvas');
+      tftCanvas.width = 640;
+      tftCanvas.height = 480;
+      const tftCtx = tftCanvas.getContext('2d');
+      const tftTex = new THREE.CanvasTexture(tftCanvas);
+
+      function drawInteriorTFT() {
+        tftCtx.fillStyle = '#ffffff';
+        tftCtx.fillRect(0, 0, 640, 480);
+
+        tftCtx.fillStyle = '#0f172a';
+        tftCtx.font = 'bold 34px Inter, sans-serif';
+        tftCtx.textAlign = 'left';
+        tftCtx.fillText(state.classroomName, 20, 44);
+
+        tftCtx.fillStyle = '#64748b';
+        tftCtx.font = '600 16px JetBrains Mono, monospace';
+        tftCtx.fillText(state.currentSubject, 20, 72);
+
+        const occ = state.classroomOccupied;
+        tftCtx.fillStyle = occ ? '#ffe4e6' : '#dcfce7';
+        tftCtx.fillRect(430, 16, 190, 44);
+        tftCtx.fillStyle = occ ? '#be123c' : '#15803d';
+        tftCtx.font = 'bold 20px JetBrains Mono, monospace';
+        tftCtx.textAlign = 'center';
+        tftCtx.fillText(occ ? 'OCCUPIED' : 'AVAILABLE', 525, 45);
+
+        tftCtx.strokeStyle = '#cbd5e1';
+        tftCtx.lineWidth = 2;
+        tftCtx.beginPath();
+        tftCtx.moveTo(20, 92);
+        tftCtx.lineTo(620, 92);
+        tftCtx.stroke();
+
+        tftCtx.textAlign = 'left';
+        const drawMetric = (mx, my, label, val, color = '#0f172a') => {
+          tftCtx.fillStyle = '#64748b';
+          tftCtx.font = '600 15px Inter, sans-serif';
+          tftCtx.fillText(label, mx, my);
+          tftCtx.fillStyle = color;
+          tftCtx.font = 'bold 28px JetBrains Mono, monospace';
+          tftCtx.fillText(val, mx, my + 34);
+        };
+
+        drawMetric(20, 122, 'Temperature', `${state.temperature.toFixed(1)} C`, state.alarmState ? '#dc2626' : '#0f172a');
+        drawMetric(340, 122, 'Humidity', `${state.humidity.toFixed(1)} %`);
+        drawMetric(20, 198, 'Brightness', `${Math.round(state.brightness)} %`);
+        drawMetric(340, 198, 'Motion', state.motion ? 'Detected' : 'None', state.motion ? '#16a34a' : '#64748b');
+        drawMetric(20, 274, 'Door Position', `${Math.round(state.doorPercent)} %`);
+        drawMetric(340, 274, 'Door Status', state.doorOpen ? 'OPEN' : 'CLOSED', state.doorOpen ? '#16a34a' : '#64748b');
+
+        const cards = [
+          { x: 20,  title: 'Aircond', val: state.ac ? 'ON' : 'OFF', active: state.ac },
+          { x: 226, title: 'Light',   val: state.light ? 'ON' : 'OFF', active: state.light },
+          { x: 432, title: 'Curtain', val: state.curtainOpen ? 'OPEN' : 'CLOSED', active: state.curtainOpen }
+        ];
+        cards.forEach(c => {
+          tftCtx.fillStyle = '#f1f5f9';
+          tftCtx.fillRect(c.x, 340, 188, 72);
+          tftCtx.fillStyle = '#64748b';
+          tftCtx.font = '600 14px Inter, sans-serif';
+          tftCtx.fillText(c.title, c.x + 14, 363);
+          tftCtx.fillStyle = c.active ? '#16a34a' : '#64748b';
+          tftCtx.font = 'bold 26px JetBrains Mono, monospace';
+          tftCtx.fillText(c.val, c.x + 14, 398);
+        });
+
+        let advice = 'Classroom is available for use.';
+        if (state.alarmState) advice = 'Warning: High temperature!';
+        else if (!state.classroomOccupied) advice = 'Classroom is available for use.';
+        else if (state.ac) advice = 'Classroom occupied. Cooling active.';
+        else if (state.light) advice = 'Classroom occupied. Lighting active.';
+        else advice = 'Classroom is currently in use.';
+
+        tftCtx.fillStyle = '#0f172a';
+        tftCtx.font = 'bold 14px Inter, sans-serif';
+        tftCtx.fillText('System Recommendation', 20, 438);
+        tftCtx.fillStyle = state.alarmState ? '#dc2626' : '#475569';
+        tftCtx.font = '600 15px Inter, sans-serif';
+        tftCtx.fillText(advice, 20, 462);
+
+        tftTex.needsUpdate = true;
+      }
+
+      const tftHousing = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, 0.72), trimMat);
+      tftHousing.position.set(4.37, 1.55, -1.45);
+      classroomGroup.add(tftHousing);
+
+      const tftScreenMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.66, 0.50),
+        new THREE.MeshBasicMaterial({ map: tftTex })
+      );
+      tftScreenMesh.rotation.y = -Math.PI / 2;
+      tftScreenMesh.position.set(4.335, 1.55, -1.45);
+      classroomGroup.add(tftScreenMesh);
+
+      // Physical 3D Wall Push Button right below the TFT screen (Toggles Curtain)
+      const wallButtonGroup = new THREE.Group();
+      wallButtonGroup.position.set(4.38, 1.08, -1.45);
+      classroomGroup.add(wallButtonGroup);
+
+      const btnPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, 0.16, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 })
+      );
+      btnPlate.name = 'CurtainButton';
+      wallButtonGroup.add(btnPlate);
+
+      const pushCap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.035, 0.03, 20),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.35 })
+      );
+      pushCap.rotation.z = Math.PI / 2;
+      pushCap.position.set(-0.022, 0, 0);
+      pushCap.name = 'CurtainButton';
+      wallButtonGroup.add(pushCap);
+
+      function pressWallButtonAnim() {
+        pushCap.position.x = -0.012;
+        setTimeout(() => { pushCap.position.x = -0.022; }, 160);
+      }
+
+      // =======================================================================
+      // MOTORIZED CURTAINS & WALL AIRCOND UNIT
+      // =======================================================================
+      const curtainPanels = [];
+      const curtainMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+
+      [-2.15, 2.15].forEach(winZ => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 4.1, 12), trimMat);
+        rod.rotation.x = Math.PI / 2;
+        rod.position.set(-4.32, 2.86, winZ);
+        classroomGroup.add(rod);
+
+        [-1, 1].forEach(side => {
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.85, 1.95), curtainMat);
+          panel.position.set(-4.32, 1.92, winZ + side * 0.975);
+          panel.userData = { baseZ: winZ, side };
+          panel.castShadow = true;
+          classroomGroup.add(panel);
+          curtainPanels.push(panel);
+        });
+      });
+
+      const acBody = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 0.34, 0.28),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+      );
+      acBody.position.set(2.8, 2.85, -4.28);
+      classroomGroup.add(acBody);
+
+      const acLedMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+      const acLed = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.02), acLedMat);
+      acLed.position.set(3.35, 2.76, -4.13);
+      classroomGroup.add(acLed);
+
+      const acAirGroup = new THREE.Group();
+      acAirGroup.position.set(2.8, 2.62, -4.10);
+      acAirGroup.visible = false;
+      classroomGroup.add(acAirGroup);
+
+      const vent = mesh(classroomGroup, 1.2, 0.07, 0.17, 2.8, 2.67, -4.12, 0x334155);
+      const particles = [];
+      for (let i = 0; i < 42; i++) {
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(0.025, 6, 6),
+          new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65 })
+        );
+        acAirGroup.add(m);
+        particles.push(m);
+      }
+      for (let i = 0; i < 5; i++) {
+        const pts = [];
+        for (let j = 0; j < 30; j++) {
+          const q = j / 29;
+          pts.push(new THREE.Vector3((i - 2) * 0.23, -q * q * 0.85, q * 2));
+        }
+        acAirGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+        ));
+      }
+
+      // High-Temp Beacon Alarm on Front-Right Wall
+      const beacon = mesh(classroomGroup, 0.22, 0.18, 0.2, 3.8, 2.9, -4.28, 0x991b1b);
+      const red = new THREE.PointLight(0xff2222, 0, 7);
+      red.position.set(0, 2.8, 0);
+      classroomGroup.add(red);
+
+      // =======================================================================
+      // 6×5 ARM-TABLE CHAIRS (30 Lecture Tablet-Arm Chairs)
+      // =======================================================================
+      const chairPositions = [];
+      const seatMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 });
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.35 });
+      const tabletMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45 });
+
+      function createArmTableChair() {
+        const chair = new THREE.Group();
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.05, 0.44), seatMat);
+        seat.position.set(0, 0.44, 0);
+        seat.castShadow = true;
+        seat.receiveShadow = true;
+        chair.add(seat);
+
+        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.38, 0.05), seatMat);
+        backrest.position.set(0, 0.72, 0.20);
+        backrest.rotation.x = -0.1;
+        backrest.castShadow = true;
+        chair.add(backrest);
+
+        [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.44, 8), frameMat);
+          leg.position.set(lx, 0.22, lz);
+          chair.add(leg);
+        });
+        [-0.18, 0.18].forEach(bx => {
+          const upright = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.34, 8), frameMat);
+          upright.position.set(bx, 0.60, 0.20);
+          chair.add(upright);
+        });
+
+        const armPost = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.24, 8), frameMat);
+        armPost.position.set(0.23, 0.55, -0.12);
+        chair.add(armPost);
+
+        const writingTablet = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.44), tabletMat);
+        writingTablet.position.set(0.22, 0.67, -0.12);
+        writingTablet.castShadow = true;
+        chair.add(writingTablet);
+
+        return chair;
+      }
+
+      const rows = 6, cols = 5, startX = -3.1, spacingX = 1.38, startZ = -1.75, spacingZ = 1.02;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cx = startX + c * spacingX;
+          const cz = startZ + r * spacingZ;
+          const chair = createArmTableChair();
+          chair.position.set(cx, 0, cz);
+          classroomGroup.add(chair);
+          chairPositions.push(new THREE.Vector3(cx, 0, cz));
+        }
+      }
+
+      // =======================================================================
+      // ARTICULATED 3D STICKMAN WALK-IN, SIT & WALK-OUT SYSTEM
+      // =======================================================================
+      const stickmenGroup = new THREE.Group();
+      classroomGroup.add(stickmenGroup);
+      const stickmenList = [];
+      let prevOccupiedForWalk = false;
+      let prevMotionForWalk = false;
+
+      function createArticulatedStickman(colorHex = 0xf97316, isLecturer = false) {
+        const person = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          roughness: 0.35,
+          emissive: colorHex,
+          emissiveIntensity: 0.16
+        });
+
+        const hipRoot = new THREE.Group();
+        hipRoot.position.y = 0.88;
+        person.add(hipRoot);
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.045, 0.52, 12), mat);
+        torso.position.y = 0.26;
+        torso.castShadow = true;
+        hipRoot.add(torso);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 16), mat);
+        head.position.y = 0.67;
+        head.castShadow = true;
+        hipRoot.add(head);
+
+        function makeArm(sideX) {
+          const shoulder = new THREE.Group();
+          shoulder.position.set(sideX, 0.48, 0);
+          const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.026, 0.44, 10), mat);
+          upperArm.position.y = -0.20;
+          upperArm.castShadow = true;
+          shoulder.add(upperArm);
+          hipRoot.add(shoulder);
+          return shoulder;
+        }
+        const leftShoulder = makeArm(-0.14);
+        const rightShoulder = makeArm(0.14);
+
+        function makeLeg(sideX) {
+          const hip = new THREE.Group();
+          hip.position.set(sideX, 0.02, 0);
+
+          const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.032, 0.42, 10), mat);
+          thigh.position.y = -0.21;
+          thigh.castShadow = true;
+          hip.add(thigh);
+
+          const knee = new THREE.Group();
+          knee.position.set(0, -0.42, 0);
+          const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.028, 0.44, 10), mat);
+          shin.position.y = -0.22;
+          shin.castShadow = true;
+          knee.add(shin);
+
+          hip.add(knee);
+          hipRoot.add(hip);
+          return { hip, knee };
+        }
+
+        const leftLeg = makeLeg(-0.085);
+        const rightLeg = makeLeg(0.085);
+
+        person.userData = {
+          isLecturer,
+          hipRoot,
+          head,
+          leftShoulder,
+          rightShoulder,
+          leftLeg,
+          rightLeg,
+          state: 'outside',
+          waypoints: [],
+          waypointIdx: 0,
+          seatPos: new THREE.Vector3(),
+          facingYaw: Math.PI,
+          walkPhase: Math.random() * Math.PI * 2,
+          speed: isLecturer ? 2.1 : 1.95
+        };
+
+        person.visible = false;
+        return person;
+      }
+
+      function buildSeatWaypoints(seatPos) {
+        const rowAisleZ = seatPos.z + 0.55;
+        return [
+          new THREE.Vector3(5.3, 0, -2.5),
+          new THREE.Vector3(4.0, 0, -2.5),
+          new THREE.Vector3(3.45, 0, -2.5),
+          new THREE.Vector3(3.45, 0, rowAisleZ),
+          new THREE.Vector3(seatPos.x, 0, rowAisleZ),
+          new THREE.Vector3(seatPos.x, 0, seatPos.z + 0.04)
+        ];
+      }
+
+      // 1 Lecturer + 4 Students per classroom
+      const lecturerStickman = createArticulatedStickman(0xef4444, true);
+      lecturerStickman.userData.seatPos.set(1.2, 0, -3.65);
+      lecturerStickman.userData.waypoints = [
+        new THREE.Vector3(5.2, 0, -2.5),
+        new THREE.Vector3(4.0, 0, -2.5),
+        new THREE.Vector3(3.3, 0, -3.4),
+        new THREE.Vector3(1.2, 0, -3.65)
+      ];
+      stickmenGroup.add(lecturerStickman);
+      stickmenList.push(lecturerStickman);
+
+      const studentTargets = [
+        { idx: 3,  color: 0xf97316, delay: 0.35 },
+        { idx: 1,  color: 0x0ea5e9, delay: 0.75 },
+        { idx: 8,  color: 0x10b981, delay: 1.15 },
+        { idx: 12, color: 0xa855f7, delay: 1.55 }
+      ];
+
+      studentTargets.forEach((cfg) => {
+        const pos = chairPositions[cfg.idx];
+        const student = createArticulatedStickman(cfg.color, false);
+        student.userData.seatPos.set(pos.x, 0, pos.z);
+        student.userData.waypoints = buildSeatWaypoints(student.userData.seatPos);
+        student.userData.spawnOffset = cfg.delay;
+        stickmenGroup.add(student);
+        stickmenList.push(student);
+      });
+
+      function triggerStickmenWalkIn() {
+        // Swing door open automatically if closed so students enter smoothly
+        if (!state.doorOpen) {
+          state.autoDoorPulseUntil = performance.now() + 3000;
+        }
+        stickmenList.forEach((p, idx) => {
+          const d = p.userData;
+          if (d.state === 'seated' || d.state === 'walking_in') return;
+          p.visible = true;
+          const staggerX = 5.4 + idx * 0.75;
+          p.position.set(staggerX, 0, -2.5);
+          // Spawn already facing the walking direction (-X, along the corridor toward the door)
+          p.rotation.y = Math.atan2(-1, 0);
+          d.waypointIdx = 0;
+          d.state = 'walking_in';
+        });
+      }
+
+      function triggerStickmenWalkOut() {
+        // Swing door open automatically while students leave
+        if (!state.doorOpen) {
+          state.autoDoorPulseUntil = performance.now() + 3600;
+        }
+        stickmenList.forEach((p, idx) => {
+          const d = p.userData;
+          if (d.state === 'outside' || d.state === 'walking_out') return;
+          // Still walking in? Turn back along the part of the path already walked.
+          const walked = d.state === 'walking_in' ? d.waypoints.slice(0, d.waypointIdx) : d.waypoints;
+          const exitPath = [...walked].reverse();
+          exitPath.push(new THREE.Vector3(6.2 + idx * 0.6, 0, -2.5));
+          d.waypoints = exitPath;
+          d.waypointIdx = 0;
+          d.state = 'walking_out';
+        });
+      }
+
+      function updateStickmenAnimation(dt, elapsed) {
+        stickmenList.forEach((person, idx) => {
+          const d = person.userData;
+          if (d.state === 'outside') {
+            person.visible = false;
+            return;
+          }
+
+          person.visible = true;
+
+          if (d.state === 'walking_in' || d.state === 'walking_out') {
+            const target = d.waypoints[d.waypointIdx];
+            const dx = target.x - person.position.x;
+            const dz = target.z - person.position.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (dist < 0.08) {
+              d.waypointIdx++;
+              if (d.waypointIdx >= d.waypoints.length) {
+                if (d.state === 'walking_in') {
+                  d.state = 'seated';
+                  person.position.copy(d.seatPos);
+                  if (!d.isLecturer) {
+                    d.waypoints = buildSeatWaypoints(d.seatPos);
+                  } else {
+                    d.waypoints = [
+                      new THREE.Vector3(5.2, 0, -2.5),
+                      new THREE.Vector3(4.0, 0, -2.5),
+                      new THREE.Vector3(3.3, 0, -3.4),
+                      new THREE.Vector3(1.2, 0, -3.65)
+                    ];
+                  }
+                } else {
+                  d.state = 'outside';
+                  person.visible = false;
+                  if (!d.isLecturer) {
+                    d.waypoints = buildSeatWaypoints(d.seatPos);
+                  } else {
+                    d.waypoints = [
+                      new THREE.Vector3(5.2, 0, -2.5),
+                      new THREE.Vector3(4.0, 0, -2.5),
+                      new THREE.Vector3(3.3, 0, -3.4),
+                      new THREE.Vector3(1.2, 0, -3.65)
+                    ];
+                  }
+                }
+                return;
+              }
+            } else {
+              const step = Math.min(dist, d.speed * dt);
+              person.position.x += (dx / dist) * step;
+              person.position.z += (dz / dist) * step;
+
+              const desiredYaw = Math.atan2(dx, dz);
+              let diff = desiredYaw - person.rotation.y;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              person.rotation.y += diff * Math.min(1, dt * 12);
+
+              d.walkPhase += dt * 10.5;
+              const swing = Math.sin(d.walkPhase) * 0.58;
+              const kneeBend = Math.max(0, -Math.sin(d.walkPhase)) * 0.55;
+              const oppKneeBend = Math.max(0, Math.sin(d.walkPhase)) * 0.55;
+
+              d.hipRoot.position.y += (0.88 + Math.abs(Math.cos(d.walkPhase)) * 0.035 - d.hipRoot.position.y) * 0.25;
+              d.leftLeg.hip.rotation.x = swing;
+              d.leftLeg.knee.rotation.x = kneeBend;
+              d.rightLeg.hip.rotation.x = -swing;
+              d.rightLeg.knee.rotation.x = oppKneeBend;
+
+              d.leftShoulder.rotation.x = -swing * 0.85;
+              d.leftShoulder.rotation.z = 0.14;
+              d.rightShoulder.rotation.x = swing * 0.85;
+              d.rightShoulder.rotation.z = -0.14;
+            }
+          } else if (d.state === 'seated') {
+            let diff = Math.PI - person.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            person.rotation.y += diff * Math.min(1, dt * 10);
+
+            const phase = elapsed * 2.4 + idx * 1.4;
+            d.head.rotation.y = Math.sin(phase * 0.65) * 0.22;
+
+            if (d.isLecturer) {
+              d.hipRoot.position.y += (0.88 - d.hipRoot.position.y) * 0.2;
+              d.leftLeg.hip.rotation.x *= 0.8;
+              d.leftLeg.knee.rotation.x *= 0.8;
+              d.rightLeg.hip.rotation.x *= 0.8;
+              d.rightLeg.knee.rotation.x *= 0.8;
+              d.leftShoulder.rotation.x = -0.25;
+              d.rightShoulder.rotation.x = -0.65 + Math.sin(phase) * 0.35;
+            } else {
+              d.hipRoot.position.y += (0.50 - d.hipRoot.position.y) * 0.22;
+              d.leftLeg.hip.rotation.x += (-Math.PI / 2 - d.leftLeg.hip.rotation.x) * 0.22;
+              d.leftLeg.knee.rotation.x += (Math.PI / 2 - d.leftLeg.knee.rotation.x) * 0.22;
+              d.rightLeg.hip.rotation.x += (-Math.PI / 2 - d.rightLeg.hip.rotation.x) * 0.22;
+              d.rightLeg.knee.rotation.x += (Math.PI / 2 - d.rightLeg.knee.rotation.x) * 0.22;
+
+              d.leftShoulder.rotation.x += (-0.55 - d.leftShoulder.rotation.x) * 0.2;
+              d.leftShoulder.rotation.z = 0.18;
+              d.rightShoulder.rotation.x += (-0.82 - d.rightShoulder.rotation.x) * 0.2;
+              d.rightShoulder.rotation.z = -0.22 + Math.sin(phase * 1.8) * 0.10;
+            }
+          }
+        });
+      }
+
+      // =======================================================================
+      // WOKWI / BLYNK SIMULATION & DISPLAY LOGIC
+      // - Motion ON (Students Enter):
+      //     * Door opens (auto pulse or manual doorOpen)
+      //     * Stickmen walk in & sit
+      //     * Classroom Screen (Whiteboard) turns ON showing Room Name & Course Name
+      //     * Light turns ON automatically if brightness < 70% (else OFF)
+      //     * Aircond turns ON automatically if validDht && temp >= 26.0°C (else OFF)
+      // - Motion OFF (Students Leave):
+      //     * Stickmen walk out
+      //     * Classroom Screen (Whiteboard) turns OFF
+      //     * Room Light & Aircond turn OFF automatically (unless manually overridden)
+      // =======================================================================
+      let lastBoard = '';
+
+      function updateClassroomScreen() {
+        // Screen turns ON when motion is detected / students are inside, and OFF when motion stops
+        const screenOn = state.motion || state.classroomOccupied;
+        const key = screenOn ? `ON|${state.classroomName}|${state.currentSubject}` : 'OFF';
+        if (key === lastBoard) return;
+        lastBoard = key;
+
+        if (!screenOn) {
+          wbCtx.fillStyle = '#080b10';
+          wbCtx.fillRect(0, 0, 1024, 340);
+          wbTex.needsUpdate = true;
+          return;
+        }
+
+        wbCtx.fillStyle = '#ffffff';
+        wbCtx.fillRect(0, 0, 1024, 340);
+
+        // Top accent bar
+        wbCtx.fillStyle = '#0284c7';
+        wbCtx.fillRect(0, 0, 1024, 18);
+
+        // Classroom Name
+        wbCtx.fillStyle = '#0f172a';
+        wbCtx.font = 'bold 64px Inter, sans-serif';
+        wbCtx.textAlign = 'left';
+        wbCtx.fillText(state.classroomName, 52, 118, 920);
+
+        // Course / Subject Name
+        wbCtx.fillStyle = '#0369a1';
+        wbCtx.font = 'bold 42px JetBrains Mono, monospace';
+        wbCtx.fillText(state.currentSubject, 52, 192, 920);
+
+        // Live Condition Subtitle
+        wbCtx.fillStyle = '#475569';
+        wbCtx.font = '600 24px Inter, sans-serif';
+        wbCtx.fillText(
+          `Temp: ${state.temperature.toFixed(1)}°C  ·  Humidity: ${state.humidity.toFixed(0)}%  ·  Brightness: ${Math.round(state.brightness)}%`,
+          52, 272, 920
+        );
+
+        wbTex.needsUpdate = true;
+      }
+
+      function refresh() {
+        state.doorOpen = state.doorPercent > state.DOOR_THRESHOLD;
+
+        if (state.classroomOccupied && !prevOccupiedForWalk) {
+          triggerStickmenWalkIn();
+        } else if (!state.classroomOccupied && prevOccupiedForWalk) {
+          triggerStickmenWalkOut();
+        }
+        prevOccupiedForWalk = state.classroomOccupied;
+
+        drawExteriorLCD();
+        drawInteriorTFT();
+        updateClassroomScreen();
+      }
+
+      function local() {
+        state.doorOpen = state.doorPercent > state.DOOR_THRESHOLD;
+
+        const now = performance.now();
+
+        // Occupancy state machine (same as BK 1 recomputeLogic / sketch.ino):
+        // Motion ON            -> OCCUPIED (stickmen walk in & sit, door pulses open)
+        // Motion ON -> OFF     -> AVAILABLE (stickmen walk out)
+        // Door open + no motion -> AVAILABLE
+        if (state.motion) {
+          state.classroomOccupied = true;
+        } else if (prevMotionForWalk) {
+          state.classroomOccupied = false;
+        } else if (state.doorOpen) {
+          state.classroomOccupied = false;
+        }
+        prevMotionForWalk = state.motion;
+
+        // Aircond Auto Control: valid DHT && occupied && temperature >= AC_TARGET
+        if (state.acManualMode) {
+          state.ac = state.acManualState;
+        } else {
+          state.ac = state.validDht && state.classroomOccupied && (state.temperature >= state.AC_TARGET);
+        }
+
+        // Room Light Auto Control (BK 1 logic):
+        // bright >= 70% -> OFF; else motion -> ON; else stay ON until 12s after last motion, then OFF
+        if (state.lightManualMode) {
+          state.light = state.lightManualState;
+        } else if (state.brightness >= state.LIGHT_TARGET) {
+          state.light = false;
+        } else if (state.motion) {
+          state.light = true;
+        } else if (now - state.lastMotionTime >= state.LIGHT_TIMEOUT) {
+          state.light = false;
+        }
+
+        // High Temperature Alarm: temperature >= 50.0°C
+        state.alarmState = state.validDht && (state.temperature >= state.ALARM_TEMP);
+
+        refresh();
+      }
+
+      function tick(dt, t) {
+        // 1. Stickmen Walk-In / Seated / Walk-Out Animation
+        updateStickmenAnimation(dt, t);
+
+        // 2. Smooth Door Swing Animation (includes autoDoorPulseUntil while stickmen pass through)
+        const effectiveDoorPercent = (performance.now() < state.autoDoorPulseUntil)
+          ? Math.max(state.doorPercent, 92)
+          : state.doorPercent;
+        const targetDoorRot = (effectiveDoorPercent / 100) * (Math.PI * 0.5);
+        doorPivot.rotation.y += (targetDoorRot - doorPivot.rotation.y) * 0.12;
+
+        // 3. Smooth Motorized Curtains Animation
+        const targetScaleZ = state.curtainOpen ? 0.22 : 1.0;
+        curtainPanels.forEach(panel => {
+          panel.scale.z += (targetScaleZ - panel.scale.z) * 0.1;
+          const offset = panel.userData.side * (0.61 + (1 - panel.scale.z) * 0.48);
+          panel.position.z = panel.userData.baseZ + offset;
+        });
+
+        // 4. Ceiling LED Lights & Outdoor/Window Brightness Sync
+        // High-temp alarm: ceiling fixtures + lights flash red (overrides normal light colour)
+        const alarmFlash = state.alarmState ? (Math.sin(t * 8) > 0 ? 1 : 0.15) : 0;
+        const targetPointIntensity = state.alarmState ? 3.2 * alarmFlash : (state.light ? 1.25 : 0.0);
+        ceilingPointLights.forEach(pt => {
+          pt.color.setHex(state.alarmState ? 0xff1a1a : 0xfef3c7);
+          pt.intensity += (targetPointIntensity - pt.intensity) * (state.alarmState ? 0.5 : 0.15);
+        });
+        ceilingPanelMeshes.forEach(pm => {
+          pm.material.color.setHex(state.alarmState ? (alarmFlash > 0.5 ? 0xff2a2a : 0x7f1d1d) : (state.light ? 0xfef9c3 : 0x334155));
+        });
+
+        const sunFactor = state.brightness / 100;
+        const skyColor = new THREE.Color().setHSL(0.56, 0.75, 0.08 + sunFactor * 0.72);
+        skyBackdropMat.color.copy(skyColor);
+        glassMat.emissiveIntensity = 0.05 + sunFactor * 0.45;
+
+        const curtainTransmittance = state.curtainOpen ? 1.0 : 0.35;
+        const targetWinIntensity = (0.08 + sunFactor * 1.35) * curtainTransmittance;
+        windowDaylights.forEach(wl => {
+          wl.intensity += (targetWinIntensity - wl.intensity) * 0.12;
+        });
+
+        // 5. Aircond Visual Indicator & Airflow Particle Stream
+        acLedMat.color.setHex(state.ac ? 0x22c55e : 0x334155);
+        acAirGroup.visible = state.ac;
+        vent.rotation.x = state.ac ? 0.55 + Math.sin(t * 2) * 0.2 : 0;
+        if (state.ac) {
+          particles.forEach((p, i) => {
+            const q = (t * 0.7 + i / 42) % 1;
+            p.position.set(Math.sin(i * 7) * 0.55, -q * q * 0.9, q * 2);
+          });
+        }
+
+        // 6. High-Temperature Beacon Alarm
+        red.intensity = state.alarmState ? 2.5 + Math.sin(t * 8) * 2.2 : 0;
+        red.distance = 16;
+        beacon.scale.setScalar(state.alarmState ? 1.8 : 1);
+        beacon.material.emissive.setHex(state.alarmState ? 0xff2222 : 0);
+        beacon.material.emissiveIntensity = state.alarmState ? 1.2 + Math.sin(t * 8) * 0.8 : 0;
+      }
+
+      local();
+      return {
+        state,
+        group: classroomGroup,
+        local,
+        refresh,
+        tick,
+        pressWallButtonAnim,
+        createArticulatedStickman,
+        targets: [...doorPivot.children, ...wallButtonGroup.children]
+      };
+    }
+
+    // =========================================================================
+    // 3. INSTANTIATE BK 1 (Wokwi/Blynk) & TEACHERS' OFFICE
+    // =========================================================================
+    const rooms = [
+      room(0, 0, 0, 'BK 1', 'MICROCONTROLLER', true)
+    ];
+
+    // Shared Corridor Floor
+    mesh(scene, 3.3, 0.2, 19, 6.15, -0.1, 4.5, 0x64748b);
+
+    // Teachers' Office (+Z = 9.2) - Untouched Models & Logic
+    const office = new THREE.Group();
+    office.position.set(0, 0, 9.2);
+    scene.add(office);
+    mesh(office, 9, 0.2, 9, 0, -0.1, 0, 0xcbd5e1);
+    mesh(office, 9.2, 3.4, 0.2, 0, 1.7, 4.5, 0xf1f5f9);
+    mesh(office, 0.2, 3.4, 9, -4.5, 1.7, 0, 0xf1f5f9);
+    mesh(office, 0.2, 3.4, 3, 4.5, 1.7, 3, 0xf1f5f9);
+    mesh(office, 0.2, 3.4, 3, 4.5, 1.7, -3, 0xf1f5f9);
+    mesh(office, 9.2, 3.4, 0.2, 0, 1.7, -4.6, 0xf1f5f9);
+    mesh(office, 0.2, 0.7, 3, 4.5, 3.05, 0, 0xf1f5f9);
+    mesh(scene, 0.2, 3.4, 9, 7.8, 1.7, 9.2, 0xf8fafc);
+
+    // Teachers' Office Sign
+    const signCanvas = document.createElement('canvas');
+    signCanvas.width = 1024;
+    signCanvas.height = 192;
+    const signCtx = signCanvas.getContext('2d');
+    signCtx.fillStyle = '#17263b';
+    signCtx.fillRect(0, 0, 1024, 192);
+    signCtx.fillStyle = '#ffffff';
+    signCtx.font = 'bold 76px Arial';
+    signCtx.textAlign = 'center';
+    signCtx.fillText("TEACHERS' OFFICE", 512, 122);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.8, 0.52),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signCanvas), side: THREE.DoubleSide })
+    );
+    sign.rotation.y = Math.PI / 2;
+    sign.position.set(4.63, 2.95, 0);
+    office.add(sign);
+
+    // Office Independent Lighting
+    for (const ox of [-2, 2]) {
+      for (const oz of [-1.8, 1.8]) {
+        const fixture = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 0.06, 0.45),
+          new THREE.MeshBasicMaterial({ color: 0xfef9c3 })
+        );
+        fixture.position.set(ox, 3.35, oz);
+        office.add(fixture);
+        const lamp = new THREE.PointLight(0xfef3c7, 2.2, 4.8);
+        lamp.position.set(ox, 3.15, oz);
+        office.add(lamp);
+      }
+    }
+
+    // 4 Office Desks, Monitors, Chairs & Seated Lecturers
+    const teachers = [];
+    for (let i = 0; i < 4; i++) {
+      const tx = -2.4 + (i % 2) * 4;
+      const tz = -2 + Math.floor(i / 2) * 4;
+      mesh(office, 1.8, 0.12, 0.9, tx, 0.85, tz, 0x926b43);
+      for (const a of [-0.8, 0.8]) mesh(office, 0.08, 0.8, 0.08, tx + a, 0.4, tz, 0x334155);
+      mesh(office, 0.65, 0.42, 0.07, tx, 1.15, tz + 0.28, 0x334155);
+      mesh(office, 0.58, 0.34, 0.02, tx, 1.15, tz + 0.235, 0x60a5fa);
+      mesh(office, 0.55, 0.1, 0.55, tx, 0.45, tz - 0.85, 0x334155);
+
+      const p = rooms[0].createArticulatedStickman([0xf59e0b, 0x38bdf8, 0x10b981, 0xa78bfa][i]);
+      p.visible = true;
+      p.position.set(tx, 0, tz - 0.85);
+      office.add(p);
+      const d = p.userData;
+      d.hipRoot.position.y = 0.5;
+      for (const l of [d.leftLeg, d.rightLeg]) {
+        l.hip.rotation.x = -Math.PI / 2;
+        l.knee.rotation.x = Math.PI / 2;
+      }
+      d.leftShoulder.rotation.x = -0.9;
+      d.rightShoulder.rotation.x = -0.9;
+      teachers.push(p);
+    }
+
+    // Lecturer 3D Smartphone Prop
+    const phoneCanvas = document.createElement('canvas');
+    phoneCanvas.width = 512;
+    phoneCanvas.height = 880;
+    const pc = phoneCanvas.getContext('2d');
+    const pt = new THREE.CanvasTexture(phoneCanvas);
+    const phone = new THREE.Group();
+    teachers[0].add(phone);
+    phone.position.set(0.19, 1.15, 0.32);
+    mesh(phone, 0.24, 0.42, 0.045, 0, 0, 0, 0x111827);
+    const ps = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.22, 0.39),
+      new THREE.MeshBasicMaterial({ map: pt, side: THREE.DoubleSide })
+    );
+    ps.position.z = -0.025;
+    ps.rotation.y = Math.PI;
+    phone.add(ps);
+    phone.visible = false;
+
+    // =========================================================================
+    // 4. BLYNK CLOUD SYNC (BK 1 ONLY) & LOCAL SIMULATION ENGINE
+    // =========================================================================
+    let stage = 0, mode = 'local', online = false, busy = false;
+    let token = sessionStorage.getItem('blynkToken') || '';
+    let activeSceneKey = 'building';
+    let selectedControlRoom = 0; // BK 1 only
+    const host = 'https://sgp1.blynk.cloud/external/api/';
+    $('token').value = token;
+
+    function status(t) { $('status').textContent = t; }
+
+    async function api(path, params) {
+      const res = await fetch(host + path + '?' + new URLSearchParams({ token, ...params }), {
+        signal: AbortSignal.timeout(6500)
+      });
+      if (!res.ok) throw Error('HTTP ' + res.status);
+      return res.text();
+    }
+
+    // Syncs ONLY BK 1 (rooms[0]) with Wokwi / Blynk Cloud
+    async function sync() {
+      if (mode !== 'cloud' || busy || !token) return;
+      busy = true;
+      try {
+        const connected = JSON.parse(await api('isHardwareConnected', {}));
+        if (connected !== true && connected !== 1 && connected !== 'true') throw Error('Device offline');
+        // Datastream map (Smart_Classroom_1.csv):
+        // V0 Temp, V1 Hum, V2 Brightness, V3 Motion, V4 Door_status(0/1), V5 Availability(string),
+        // V6 Aircond, V7 Light, V8 Curtain, V9 Alarm, V10 DHT_status, V12 Brightness_limit,
+        // V13 Door Threshold, V14 light_timeout(s), V15 Classroom_name, V16 Current Subject,
+        // V17 Aircond_manual, V19 Light_manual
+        const data = JSON.parse(await api('get', Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 22].map(n => ['V' + n, '']))));
+        if (mode !== 'cloud') return;
+
+        const s = rooms[0].state;
+        // Values just sent from this page are held for a few seconds so a stale cloud read can't overwrite them
+        const nowMs = performance.now();
+        const held = k => ((s._hold && s._hold[k]) || 0) > nowMs;
+        for (const [k, n] of Object.entries({ temperature: 0, humidity: 1, brightness: 2 })) {
+          const v = Number(data['V' + n]);
+          if (Number.isFinite(v) && !held(k)) s[k] = v;
+        }
+        // V4 is Door_status (0/1). If a percentage ever arrives (>1) use it as-is.
+        const v4 = Number(data.V4);
+        if (Number.isFinite(v4) && !held('doorPercent')) s.doorPercent = v4 > 1 ? v4 : (v4 === 1 ? 100 : 0);
+        // Thresholds configured in the app / sketch
+        const v12 = Number(data.V12), v13 = Number(data.V13), v14 = Number(data.V14);
+        const v11 = Number(data.V11);
+        if (Number.isFinite(v11) && !held('AC_TARGET')) s.AC_TARGET = v11;
+        if (Number.isFinite(v12) && !held('LIGHT_TARGET')) s.LIGHT_TARGET = v12;
+        // sketch.ino: BLYNK_WRITE(V13) sets ALARM_TEMP (the CSV still calls V13 "Door Threshold")
+        if (Number.isFinite(v13) && !held('ALARM_TEMP')) s.ALARM_TEMP = v13;
+        if (Number.isFinite(v14) && v14 > 0) { s.LIGHT_TIMEOUT = v14 * 1000; s._timeoutSource = 'Blynk V14'; }
+        if (data.V15) s.classroomName = String(data.V15);
+        if (data.V16) s.currentSubject = String(data.V16);
+        for (const [k, n] of Object.entries({ motion: 3, ac: 6, light: 7, curtainOpen: 8, alarmState: 9, acManualMode: 17, lightManualMode: 19 })) {
+          if (data['V' + n] !== undefined && !held(k)) s[k] = Number(data['V' + n]) === 1;
+        }
+        if (data.V22 !== undefined && !held('remoteOverride')) s.remoteOverride = Number(data.V22) === 1;
+        s.validDht = Number(data.V10) === 1;
+        const v6Occ = String(data.V5).toUpperCase() === 'OCCUPIED';
+        // Cloud mode follows the device (sketch detectClassroom()):
+        // motion -> OCCUPIED, and it stays OCCUPIED (V5) after the PIR pulse ends
+        // until the door is opened with no motion -> AVAILABLE.
+        if (s.motion) s.lastMotionTime = performance.now();
+        s.classroomOccupied = s.motion || v6Occ;
+        s._prevCloudMotion = s.motion;
+
+        online = true;
+        rooms[0].refresh();
+        status('BK 1 · Blynk Cloud Live');
+      } catch (e) {
+        online = false;
+        status('BK 1 · Offline (' + e.message + ')');
+      } finally {
+        busy = false;
+        hud();
+      }
+    }
+
+    // Sends one BK 1 command to Blynk. Sensor keys use the remote-override pins V22-V27
+    // (needs the sketch patch): the ESP32 then uses those values instead of Wokwi's sensors.
+    async function sendCloudCommand(key, val) {
+      const s = rooms[0].state;
+      const SENSOR_KEYS = ['motion', 'doorPercent', 'brightness', 'temperature', 'humidity'];
+      const seed = () => ({
+        V22: 1, V23: s.temperature, V24: s.humidity,
+        V25: Math.round(s.brightness), V26: s.motion ? 1 : 0, V27: Math.round(s.doorPercent)
+      });
+      let pins;
+      if (key === 'remoteOverride') {
+        pins = val ? seed() : { V22: 0 };
+      } else if (SENSOR_KEYS.includes(key)) {
+        pins = s.remoteOverride ? {} : seed();   // first sensor change switches remote control on and seeds all values
+        Object.assign(pins,
+          key === 'motion' ? { V26: val ? 1 : 0 } :
+          key === 'doorPercent' ? { V27: Math.round(val) } :
+          key === 'brightness' ? { V25: Math.round(val) } :
+          key === 'temperature' ? { V23: val } :
+          { V24: val });
+      } else {
+        pins =
+          key === 'light' ? { V19: 1, V20: val ? 1 : 0 } :
+          key === 'lightAuto' ? { V19: 0 } :
+          key === 'ac' ? { V17: 1, V18: val ? 1 : 0 } :
+          key === 'acAuto' ? { V17: 0 } :
+          { V21: val ? 1 : 0 };
+      }
+      try {
+        await api('batch/update', pins);
+        const now = performance.now();
+        s._hold = s._hold || {};
+        if (key === 'remoteOverride') { s.remoteOverride = !!val; s._hold.remoteOverride = now + 6000; }
+        else if (SENSOR_KEYS.includes(key)) { s.remoteOverride = true; s._hold.remoteOverride = now + 6000; }
+        if (key === 'motion') {
+          s.motion = val;
+          s.classroomOccupied = val;
+          s._prevCloudMotion = val;
+          s._hold.motion = now + 4000;
+          if (val) s.lastMotionTime = now;
+        }
+        if (key === 'doorPercent') s.doorPercent = val;
+        if (key === 'brightness') s.brightness = val;
+        if (key === 'temperature') s.temperature = val;
+        if (key === 'humidity') s.humidity = val;
+        if (key === 'light') { s.lightManualMode = true; s.light = val; }
+        if (key === 'lightAuto') s.lightManualMode = false;
+        if (key === 'ac') { s.acManualMode = true; s.ac = val; }
+        if (key === 'acAuto') s.acManualMode = false;
+        if (key === 'curtainOpen') s.curtainOpen = val;
+        rooms[0].refresh();
+        hud();
+        $('feedback').textContent = `BK 1 Blynk · ${key} ${typeof val === 'boolean' ? (val ? 'ON' : 'OFF') : val}` +
+          (SENSOR_KEYS.includes(key) ? ' · remote sensors ON' : '');
+        sync();
+      } catch (e) {
+        status('BK 1 · Command failed: ' + e.message);
+      }
+    }
+
+    async function roomCommand(i, key, val) {
+      const s = rooms[i].state;
+
+      // Only BK 1 (i === 0) communicates with Wokwi / Blynk when in cloud mode
+      if (i === 0 && mode === 'cloud') {
+        if (!online) return;
+        const SLIDER_KEYS = ['doorPercent', 'brightness', 'temperature', 'humidity'];
+        if (SLIDER_KEYS.includes(key)) {
+          // Move the twin instantly, then send to Blynk once the slider stops moving
+          s[key] = val;
+          s._hold = s._hold || {};
+          s._hold[key] = performance.now() + 6000;
+          s._sendTimers = s._sendTimers || {};
+          clearTimeout(s._sendTimers[key]);
+          s._sendTimers[key] = setTimeout(() => sendCloudCommand(key, val), 250);
+          rooms[0].refresh();
+          hud();
+          return;
+        }
+        await sendCloudCommand(key, val);
+        return;
+      }
+
+      // Local simulation update (BK 1 in Local Sim)
+      if (key === 'light') { s.lightManualMode = true; s.lightManualState = val; }
+      else if (key === 'lightAuto') s.lightManualMode = false;
+      else if (key === 'ac') { s.acManualMode = true; s.acManualState = val; }
+      else if (key === 'acAuto') s.acManualMode = false;
+      else if (key === 'motion') {
+        s.motion = val;
+        if (val) {
+          s.lastMotionTime = performance.now();
+          // Door is NOT forced open: stickmen trigger the temporary auto door swing (same as BK 1)
+        }
+      }
+      else s[key] = val;
+
+      rooms[i].local();
+      hud();
+      if (['light', 'ac', 'lightAuto', 'acAuto', 'curtainOpen', 'motion'].includes(key)) {
+        $('feedback').textContent = `${s.classroomName} · ${key} ${typeof val === 'boolean' ? (val ? 'ON' : 'OFF') : val}`;
+      }
+    }
+    window.roomCommand = roomCommand;
+
+    // =========================================================================
+    // 5. CLEAN BK_1-STYLE RIGHT CONTROL PANEL (BK 1)
+    // =========================================================================
+    function selectControlTab(idx) {
+      selectedControlRoom = 0;
+      buildPanels();
+      hud();
+    }
+    window.selectControlTab = selectControlTab;
+
+    function buildPanels() {
+      const i = selectedControlRoom;
+      const r = rooms[i];
+      const s = r.state;
+      const isBk1 = (i === 0);
+
+      $('panels').innerHTML = `
+        <div class="space-y-3">
+          <!-- Room Identity & Editable Name / Course -->
+          <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white">${s.classroomName} · ${isBk1 ? 'Wokwi & Blynk Linked' : 'Independent System'}</span>
+              <span id="occ${i}" class="px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input id="rn${i}" placeholder="Classroom" value="${s.classroomName}"
+                class="bg-slate-950/80 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-400">
+              <input id="sub${i}" placeholder="Course" value="${s.currentSubject}"
+                class="bg-slate-950/80 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-400">
+            </div>
+            <button onclick="rename(${i})" class="w-full py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-semibold text-sky-300 transition">
+              Update Room &amp; Course Screen
+            </button>
+          </div>
+
+          <!-- Sensors & Environment -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Sensors &amp; Environment</h2>
+              <span id="alarmBadge${i}" class="hidden px-2 py-0.5 rounded bg-red-500/20 border border-red-500 text-red-300 text-[10px] font-bold animate-bounce">
+                TEMP ALARM (&gt;<span id="alarmBadgeT${i}">50</span>°C)
+              </span>
+            </div>
+
+            ${isBk1 ? `
+            <!-- Remote sensor control: Blynk V22-V27 drive the Wokwi ESP32 -->
+            <div class="flex items-center justify-between bg-slate-900/70 p-2.5 rounded-xl border border-violet-500/30">
+              <div>
+                <div class="text-xs font-semibold text-white">Remote sensors → Wokwi</div>
+                <div class="text-[10px] text-slate-400">V22 · Cloud mode: controls below drive the ESP32</div>
+              </div>
+              <button id="rs${i}" onclick="roomCommand(0,'remoteOverride',!rooms[0].state.remoteOverride)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 transition">OFF</button>
+            </div>` : ''}
+
+            <!-- PIR Motion Toggle (Students Enter / Leave) -->
+            <div class="flex items-center justify-between bg-slate-900/70 p-2.5 rounded-xl border border-slate-800">
+              <div>
+                <div class="text-xs font-semibold text-white">PIR Motion (Walk-in / Out)</div>
+                <div class="text-[10px] text-slate-400">${isBk1 ? 'Pin V3 · ' : ''}ON: Enter &amp; Screen ON · OFF: Leave</div>
+              </div>
+              <button id="m${i}" onclick="roomCommand(${i},'motion',!rooms[${i}].state.motion)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 transition">
+                NONE
+              </button>
+            </div>
+
+            <!-- Door Position Slider -->
+            <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-300 font-medium">Door Angle ${isBk1 ? '(V4 / POT)' : ''}</span>
+                <span id="dv${i}" class="font-mono font-bold text-sky-300">0% (CLOSED)</span>
+              </div>
+              <input id="d${i}" type="range" min="0" max="100" value="${s.doorPercent}" oninput="roomCommand(${i},'doorPercent',+this.value)"
+                class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            </div>
+
+            <!-- Brightness Slider -->
+            <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-300 font-medium">Brightness LDR ${isBk1 ? '(V2)' : ''}</span>
+                <span id="bv${i}" class="font-mono font-bold text-amber-300">45%</span>
+              </div>
+              <input id="bSlider${i}" type="range" min="0" max="100" value="${s.brightness}" oninput="roomCommand(${i},'brightness',+this.value)"
+                class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            </div>
+
+            <!-- Temperature Slider -->
+            <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-300 font-medium">Temperature ${isBk1 ? '(V0)' : ''}</span>
+                <span id="tv${i}" class="font-mono font-bold text-emerald-300">27.5 °C</span>
+              </div>
+              <input id="t${i}" type="range" min="16" max="60" step="0.5" value="${s.temperature}" oninput="roomCommand(${i},'temperature',+this.value)"
+                class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            </div>
+
+            <!-- Humidity Slider -->
+            <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-300 font-medium">Humidity ${isBk1 ? '(V1)' : ''}</span>
+                <span id="hv${i}" class="font-mono font-bold text-cyan-300">62.0 %</span>
+              </div>
+              <input id="hSlider${i}" type="range" min="20" max="95" step="0.5" value="${s.humidity}" oninput="roomCommand(${i},'humidity',+this.value)"
+                class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Targets (editable in Local Sim and Blynk Cloud) -->
+          <div class="space-y-2 pt-2 border-t border-slate-800">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Targets ${isBk1 ? '(Blynk V11–V13)' : '(Local)'}</h2>
+            <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-300 font-medium">Alarm temperature</span>
+                <span id="tgAv${i}" class="font-mono font-bold text-red-300">--</span>
+              </div>
+              <input id="tgA${i}" type="range" min="40" max="80" step="0.5" oninput="setTarget(${i},'ALARM_TEMP',+this.value)"
+                class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            </div>
+            <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-300 font-medium">Aircond target temp</span>
+                <span id="tgCv${i}" class="font-mono font-bold text-sky-300">--</span>
+              </div>
+              <input id="tgC${i}" type="range" min="18" max="35" step="0.5" oninput="setTarget(${i},'AC_TARGET',+this.value)"
+                class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            </div>
+            <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 space-y-1.5">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-300 font-medium">Brightness target (light on below)</span>
+                <span id="tgBv${i}" class="font-mono font-bold text-amber-300">--</span>
+              </div>
+              <input id="tgB${i}" type="range" min="0" max="100" step="1" oninput="setTarget(${i},'LIGHT_TARGET',+this.value)"
+                class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Actuators (Auto / Manual) -->
+          <div class="space-y-2 pt-2 border-t border-slate-800">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Actuators ${isBk1 ? '(Blynk V17–V21)' : '(Local Auto/Manual)'}</h2>
+
+            <!-- Aircond -->
+            <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-semibold text-white">Aircond <span id="acBadge${i}" class="ml-1 text-[10px] font-mono text-slate-400">[OFF]</span></div>
+                <div id="acHint${i}" class="text-[10px] text-slate-400">Auto &ge; 26°C when Occupied</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="aa${i}" onclick="roomCommand(${i},'acAuto',true)" class="px-2 py-1 rounded text-[10px] font-bold bg-slate-800 text-sky-300 border border-slate-700">AUTO</button>
+                <button id="a${i}" onclick="roomCommand(${i},'ac',!rooms[${i}].state.ac)" class="px-2.5 py-1 rounded text-[10px] font-bold bg-slate-700 text-slate-300">OFF</button>
+              </div>
+            </div>
+
+            <!-- Room Light -->
+            <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-semibold text-white">Room Light <span id="lightBadge${i}" class="ml-1 text-[10px] font-mono text-slate-400">[OFF]</span></div>
+                <div id="lightHint${i}" class="text-[10px] text-slate-400">Auto when Bright &lt; 70% &amp; Motion</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="la${i}" onclick="roomCommand(${i},'lightAuto',true)" class="px-2 py-1 rounded text-[10px] font-bold bg-slate-800 text-sky-300 border border-slate-700">AUTO</button>
+                <button id="l${i}" onclick="roomCommand(${i},'light',!rooms[${i}].state.light)" class="px-2.5 py-1 rounded text-[10px] font-bold bg-slate-700 text-slate-300">OFF</button>
+              </div>
+            </div>
+
+            <!-- Curtain Servo -->
+            <div class="bg-slate-900/70 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-semibold text-white">Curtain Servo <span id="curtainBadge${i}" class="ml-1 text-[10px] font-mono text-slate-400">[CLOSED]</span></div>
+                <div class="text-[10px] text-slate-400">${isBk1 ? 'Pin V21 · ' : ''}0° Closed / 90° Open</div>
+              </div>
+              <button id="c${i}" onclick="roomCommand(${i},'curtainOpen',!rooms[${i}].state.curtainOpen)" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 hover:bg-slate-600">
+                TOGGLE
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    buildPanels();
+
+    // Targets: alarm temperature, aircond target temperature, brightness target.
+    // Local Sim -> applied to the twin directly. Blynk Cloud (BK 1) -> also sent to V13 / V11 / V12.
+    const TARGET_PINS = { ALARM_TEMP: 'V13', AC_TARGET: 'V11', LIGHT_TARGET: 'V12' };
+    function setTarget(i, key, val) {
+      const s = rooms[i].state;
+      s[key] = val;
+      if (i === 0 && mode === 'cloud') {
+        s._hold = s._hold || {};
+        s._hold[key] = performance.now() + 6000;
+        s._sendTimers = s._sendTimers || {};
+        clearTimeout(s._sendTimers[key]);
+        s._sendTimers[key] = setTimeout(async () => {
+          try {
+            await api('batch/update', { [TARGET_PINS[key]]: val });
+            $('feedback').textContent = `BK 1 Blynk · ${TARGET_PINS[key]} = ${val}`;
+          } catch (e) { status('BK 1 · Target send failed: ' + e.message); }
+        }, 300);
+        rooms[0].refresh();
+      } else {
+        rooms[i].local();
+      }
+      hud();
+    }
+    window.setTarget = setTarget;
+
+    function rename(i) {
+      const s = rooms[i].state;
+      s.classroomName = $('rn' + i).value.trim() || s.classroomName;
+      s.currentSubject = $('sub' + i).value.trim() || s.currentSubject;
+      rooms[i].refresh();
+      hud();
+      $('feedback').textContent = `Updated screen: ${s.classroomName} — ${s.currentSubject}`;
+    }
+    window.rename = rename;
+
+    function hud() {
+      // Update top-left BK 1 quick occupancy badge
+      const bk1Occ = rooms[0].state.classroomOccupied;
+      const topPill = $('occupancy-pill');
+      const topDot = $('status-dot');
+      if (bk1Occ) {
+        topPill.textContent = 'BK 1 OCCUPIED';
+        topPill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0';
+        topDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-rose-400 animate-ping';
+      } else {
+        topPill.textContent = 'BK 1 AVAILABLE';
+        topPill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0';
+        topDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+      }
+
+      // Update active room tab controls
+      const i = selectedControlRoom;
+      const s = rooms[i].state;
+      const cloud = (i === 0 && mode === 'cloud');
+      const dis = cloud && !online;
+
+      const occBadge = $('occ' + i);
+      if (occBadge) {
+        occBadge.textContent = s.classroomOccupied ? 'OCCUPIED' : 'AVAILABLE';
+        occBadge.className = s.classroomOccupied
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+
+        $('alarmBadge' + i).classList.toggle('hidden', !s.alarmState);
+        $('alarmBadgeT' + i).textContent = Number(s.ALARM_TEMP).toFixed(1).replace(/\.0$/, '');
+        $('acHint' + i).innerHTML = `Auto &ge; ${Number(s.AC_TARGET).toFixed(1).replace(/\.0$/, '')}°C when Occupied`;
+        $('lightHint' + i).innerHTML = `Auto when Bright &lt; ${Math.round(s.LIGHT_TARGET)}% &amp; Motion`;
+        $('tgAv' + i).textContent = Number(s.ALARM_TEMP).toFixed(1) + ' °C';
+        $('tgCv' + i).textContent = Number(s.AC_TARGET).toFixed(1) + ' °C';
+        $('tgBv' + i).textContent = Math.round(s.LIGHT_TARGET) + ' %';
+        $('tgA' + i).value = s.ALARM_TEMP;
+        $('tgC' + i).value = s.AC_TARGET;
+        $('tgB' + i).value = s.LIGHT_TARGET;
+        $('alarmSoundTemp').textContent = `(>${Number(s.ALARM_TEMP).toFixed(1).replace(/\.0$/, '')}°C)`;
+
+        const btnMotion = $('m' + i);
+        btnMotion.textContent = s.motion ? 'DETECTED' : 'NONE';
+        btnMotion.className = s.motion
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 transition';
+
+        $('tv' + i).textContent = `${s.temperature.toFixed(1)} °C`;
+        $('hv' + i).textContent = `${s.humidity.toFixed(1)} %`;
+        $('bv' + i).textContent = `${Math.round(s.brightness)}%`;
+        $('dv' + i).textContent = `${Math.round(s.doorPercent)}% (${s.doorOpen ? 'OPEN' : 'CLOSED'})`;
+
+        $('t' + i).value = s.temperature;
+        $('hSlider' + i).value = s.humidity;
+        $('bSlider' + i).value = s.brightness;
+        $('d' + i).value = s.doorPercent;
+
+        const acBadge = $('acBadge' + i);
+        acBadge.textContent = s.ac ? '[ON]' : '[OFF]';
+        acBadge.className = s.ac ? 'ml-1 text-[10px] font-mono text-emerald-400' : 'ml-1 text-[10px] font-mono text-slate-400';
+
+        $('aa' + i).textContent = s.acManualMode ? 'MANUAL' : 'AUTO';
+        $('a' + i).textContent = s.ac ? 'ON' : 'OFF';
+        $('a' + i).className = s.ac
+          ? 'px-2.5 py-1 rounded text-[10px] font-bold bg-emerald-500 text-slate-950'
+          : 'px-2.5 py-1 rounded text-[10px] font-bold bg-slate-700 text-slate-300';
+
+        const lightBadge = $('lightBadge' + i);
+        lightBadge.textContent = s.light ? '[ON]' : '[OFF]';
+        lightBadge.className = s.light ? 'ml-1 text-[10px] font-mono text-amber-300' : 'ml-1 text-[10px] font-mono text-slate-400';
+
+        $('la' + i).textContent = s.lightManualMode ? 'MANUAL' : 'AUTO';
+        $('l' + i).textContent = s.light ? 'ON' : 'OFF';
+        $('l' + i).className = s.light
+          ? 'px-2.5 py-1 rounded text-[10px] font-bold bg-amber-400 text-slate-950'
+          : 'px-2.5 py-1 rounded text-[10px] font-bold bg-slate-700 text-slate-300';
+
+        const curtainBadge = $('curtainBadge' + i);
+        curtainBadge.textContent = s.curtainOpen ? '[OPEN]' : '[CLOSED]';
+        curtainBadge.className = s.curtainOpen ? 'ml-1 text-[10px] font-mono text-sky-400' : 'ml-1 text-[10px] font-mono text-slate-400';
+
+        for (const id of ['l', 'la', 'a', 'aa', 'c']) $(id + i).disabled = dis;
+
+        const rsBtn = $('rs' + i);
+        if (rsBtn) {
+          rsBtn.textContent = s.remoteOverride ? 'ON' : 'OFF';
+          rsBtn.className = s.remoteOverride
+            ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-violet-500 text-white transition'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 transition';
+          rsBtn.disabled = !(mode === 'cloud' && online);
+        }
+      }
+
+      // Teachers' Office Mobile Dashboard & 3D Phone Prop (Preserved)
+      const mobileHTML = rooms.map(r => {
+        const rs = r.state;
+        return `<div class="mobile-room">
+          <strong style="float:right;color:${rs.classroomOccupied ? '#be123c' : '#15803d'}">${rs.classroomOccupied ? 'OCCUPIED' : 'AVAILABLE'}</strong>
+          <b>${rs.classroomName}</b><small>${rs.currentSubject}</small>
+          ${stage >= 2 ? `<div class="mobile-grid">
+            <div><small>Temperature</small><b>${rs.temperature.toFixed(1)} °C</b></div>
+            <div><small>Humidity</small><b>${rs.humidity.toFixed(1)} %</b></div>
+            <div><small>Brightness</small><b>${Math.round(rs.brightness)} %</b></div>
+            <div><small>Motion</small><b style="color:${rs.motion ? '#16a34a' : '#64748b'}">${rs.motion ? 'Detected' : 'None'}</b></div>
+            <div><small>Door Position</small><b>${Math.round(rs.doorPercent)} %</b></div>
+            <div><small>Door Status</small><b style="color:${rs.doorOpen ? '#16a34a' : '#64748b'}">${rs.doorOpen ? 'OPEN' : 'CLOSED'}</b></div>
+          </div>
+          <div class="mobile-act">
+            <div><small>Aircond</small><b style="color:${rs.ac ? '#16a34a' : '#64748b'}">${rs.ac ? 'ON' : 'OFF'}</b></div>
+            <div><small>Light</small><b style="color:${rs.light ? '#16a34a' : '#64748b'}">${rs.light ? 'ON' : 'OFF'}</b></div>
+            <div><small>Curtain</small><b style="color:${rs.curtainOpen ? '#16a34a' : '#64748b'}">${rs.curtainOpen ? 'OPEN' : 'CLOSED'}</b></div>
+          </div>` : ''}
+        </div>`;
+      }).join('');
+
+      $('phoneText').innerHTML = mobileHTML;
+      $('phoneControls').hidden = stage < 3;
+      for (const b of $('phoneControls').children) b.disabled = mode === 'cloud' && !online;
+
+      pc.fillStyle = '#ffffff';
+      pc.fillRect(0, 0, 512, 880);
+      pc.fillStyle = '#0f172a';
+      pc.font = 'bold 28px Inter, Arial, sans-serif';
+      pc.fillText('Smart Classroom · Blynk', 26, 48);
+      rooms.forEach((r, idx) => {
+        const rs = r.state, y = 80 + idx * 380;
+        pc.fillStyle = '#f1f5f9';
+        pc.fillRect(24, y, 464, stage >= 2 ? 350 : 100);
+        pc.fillStyle = '#0f172a';
+        pc.font = 'bold 28px Inter, Arial, sans-serif';
+        pc.fillText(rs.classroomName, 40, y + 40);
+        pc.fillStyle = rs.classroomOccupied ? '#be123c' : '#15803d';
+        pc.font = 'bold 24px JetBrains Mono, monospace';
+        pc.fillText(rs.classroomOccupied ? 'OCCUPIED' : 'AVAILABLE', 310, y + 40);
+        pc.fillStyle = '#64748b';
+        pc.font = '20px Inter, Arial, sans-serif';
+        pc.fillText(rs.currentSubject, 40, y + 72);
+        if (stage >= 2) {
+          pc.fillStyle = '#0f172a';
+          pc.font = '21px JetBrains Mono, monospace';
+          pc.fillText(`Temp: ${rs.temperature.toFixed(1)}C`, 40, y + 125);
+          pc.fillText(`Hum: ${rs.humidity.toFixed(0)}%`, 260, y + 125);
+          pc.fillText(`Light: ${Math.round(rs.brightness)}%`, 40, y + 170);
+          pc.fillText(`Motion: ${rs.motion ? 'Yes' : 'No'}`, 260, y + 170);
+          pc.fillText(`Door: ${Math.round(rs.doorPercent)}%`, 40, y + 215);
+          pc.fillText(`AC: ${rs.ac ? 'ON' : 'OFF'} · Light: ${rs.light ? 'ON' : 'OFF'}`, 40, y + 275);
+          pc.fillText(`Curtain: ${rs.curtainOpen ? 'OPEN' : 'CLOSED'}`, 40, y + 315);
+        }
+      });
+      pt.needsUpdate = true;
+    }
+
+    // Teachers' Office Demo Presets (Preserved)
+    async function demo(n) {
+      stage = n;
+      phone.visible = true;
+      teachers[0].userData.rightShoulder.rotation.x = -2;
+      teachers[0].userData.head.rotation.x = 0.2;
+      $('phonePanel').hidden = false;
+      $('demoStatus').textContent = ['', '1 · Availability', '2 · Details', '3 · Light ON', '4 · Light OFF'][n];
+      hud();
+      if (n >= 3) await phoneLight(n === 3);
+    }
+    window.demo = demo;
+
+    // Teacher's phone -> Blynk "Light_manual" (V19) + "Light_switch" (V20) of the Wokwi ESP32.
+    // Works in both modes: in Local Sim it still writes V19/V20 to the cloud, so the real Wokwi light follows.
+    // Light ON  -> manual ON  (V19=1, V20=1)
+    // Light OFF -> manual OFF (V19=1, V20=0), then back to AUTO mode (V19=0) a moment later.
+    async function sendPhoneLight(manual, on) {
+      if (mode === 'cloud') {
+        if (!online) return false;
+        await roomCommand(0, manual ? 'light' : 'lightAuto', on);          // roomCommand writes the V19/V20 pins
+        return true;
+      }
+      let sent = false;
+      try { await api('batch/update', manual ? { V19: 1, V20: on ? 1 : 0 } : { V19: 0 }); sent = true; } catch (e) {}
+      await roomCommand(0, manual ? 'light' : 'lightAuto', on);             // mirror locally
+      return sent;
+    }
+    async function phoneLight(on) {
+      const fb = $('feedback');
+      const sent = await sendPhoneLight(true, on);
+      fb.textContent = sent
+        ? `Phone → Blynk · V19=1 (manual), V20=${on ? 1 : 0} · Light ${on ? 'ON' : 'OFF'}`
+        : 'Phone → Blynk failed (device/cloud offline) · local twin only';
+      if (!on) {
+        // Light switched off by the phone -> hand control back to AUTO after the device has applied the OFF
+        await new Promise(r => setTimeout(r, 1500));
+        const autoSent = await sendPhoneLight(false, true);
+        fb.textContent = autoSent
+          ? 'Phone → Blynk · Light OFF → AUTO mode (V19=0)'
+          : 'Phone → Blynk failed (device/cloud offline) · local twin only';
+      }
+    }
+    async function phoneLightAuto() {
+      const sent = await sendPhoneLight(false, true);
+      $('feedback').textContent = sent ? 'Phone → Blynk · V19=0 (Light AUTO)' : 'Phone → Blynk failed (device/cloud offline) · local twin only';
+    }
+    window.phoneLight = phoneLight;
+    window.phoneLightAuto = phoneLightAuto;
+
+    // Camera Presets & Scene Switcher (Preserved)
+    const views = {
+      building: {
+        Overview: [[10.2, 8.4, 10.8], [0, 1.1, 0.2]],
+        Corridor: [[6.2, 6, 17.5], [6.2, 1.4, 3]],
+        Cutaway: [[14, 15, 19], [5, 1, 4]]
+      },
+      bk0: {
+        'Classroom Overview': [[10.2, 8.4, 10.8], [0, 1.1, 0.2]],
+        'Exterior Door (LCD)': [[6.8, 2.05, -2.5], [4.5, 1.85, -2.5]],
+        'Interior TFT & Button': [[2.3, 1.65, -1.7], [4.5, 1.45, -2.0]],
+        'Walk-in View': [[3.6, 3.1, 3.8], [1.8, 1.0, -1.8]],
+        // Camera kept inside BK 1 (the Teachers' Office wall sits right behind the back wall at z≈4.6)
+        '6×5 Arm-Chairs': [[-3.2, 3.6, 3.9], [0.2, 0.8, -0.8]]
+      },
+      office: {
+        Office: [[-1.6, 3.2, 7.6], [-2.4, 1, 7.2]],
+        Phone: [[-2.25, 1.5, 8.85], [-2.22, 1.15, 8.67]],
+        Sign: [[7, 2.4, 9.2], [4.6, 2.95, 9.2]]
+      }
+    };
+
+    let moving = false;
+    const targetPos = new THREE.Vector3();
+    const targetLook = new THREE.Vector3();
+
+    function selectScene(s, c) {
+      activeSceneKey = s;
+      $('scene').value = s;
+      if (s === 'bk0') selectControlTab(0);
+
+      const camKeys = Object.keys(views[s]);
+      const chosenCam = c || camKeys[0];
+      $('cams').innerHTML = camKeys.map(k => {
+        const active = k === chosenCam;
+        return `<button class="px-2.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0 ${active ? 'bg-sky-500 text-slate-950 font-bold' : 'text-slate-200 hover:bg-slate-800'}" onclick="selectScene('${s}','${k}')">${k}</button>`;
+      }).join('');
+      const v = views[s][chosenCam];
+      targetPos.set(...v[0]);
+      targetLook.set(...v[1]);
+      moving = true;
+    }
+    window.selectScene = selectScene;
+
+    controls.addEventListener('start', () => moving = false);
+
+    // =========================================================================
+    // 6. 3D RAYCASTING FOR DIRECT CLICKS & HOVER TOOLTIPS (Door & Wall Button)
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const tooltip = $('hover-tooltip');
+    let downPos = { x: 0, y: 0 };
+
+    function getHoveredTarget(clientX, clientY) {
+      pointer.x = (clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      for (let i = 0; i < rooms.length; i++) {
+        const hits = raycaster.intersectObjects(rooms[i].targets, false);
+        if (hits.length > 0) {
+          return { roomIndex: i, object: hits[0].object };
+        }
+      }
+      return null;
+    }
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const hit = getHoveredTarget(e.clientX, e.clientY);
+      if (hit) {
+        const s = rooms[hit.roomIndex].state;
+        renderer.domElement.style.cursor = 'pointer';
+        tooltip.classList.remove('hidden');
+        tooltip.style.left = `${e.clientX + 14}px`;
+        tooltip.style.top = `${e.clientY + 14}px`;
+        tooltip.textContent = hit.object.name === 'ClassroomDoor'
+          ? `${s.classroomName} · Click Door to ${s.doorOpen ? 'CLOSE' : 'OPEN'} (${Math.round(s.doorPercent)}%)`
+          : `${s.classroomName} · Click Wall Button to ${s.curtainOpen ? 'CLOSE' : 'OPEN'} Curtains`;
+      } else {
+        renderer.domElement.style.cursor = 'grab';
+        tooltip.classList.add('hidden');
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+      const hit = getHoveredTarget(e.clientX, e.clientY);
+      if (!hit) return;
+
+      const i = hit.roomIndex;
+      const s = rooms[i].state;
+      if (hit.object.name === 'ClassroomDoor') {
+        roomCommand(i, 'doorPercent', s.doorOpen ? 0 : 100);
+      } else if (hit.object.name === 'CurtainButton') {
+        rooms[i].pressWallButtonAnim();
+        roomCommand(i, 'curtainOpen', !s.curtainOpen);
+      }
+    });
+
+    // =========================================================================
+    // 7. MODE BUTTONS, DRAWER TOGGLE, ALARM AUDIO & MAIN RENDER LOOP
+    // =========================================================================
+    $('connect').onclick = () => {
+      token = $('token').value.trim();
+      sessionStorage.setItem('blynkToken', token);
+      mode = 'cloud';
+      online = false;
+      $('connect').className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition bg-sky-500 text-slate-950';
+      $('local').className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+      $('blynk-config-row').classList.remove('hidden');
+      status('BK 1 · Connecting Blynk...');
+      hud();
+      sync();
+    };
+
+    $('local').onclick = () => {
+      mode = 'local';
+      online = false;
+      $('local').className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition bg-sky-500 text-slate-950';
+      $('connect').className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+      $('blynk-config-row').classList.add('hidden');
+      rooms.forEach(r => r.local());
+      status('BK 1 · Local Sim');
+      hud();
+    };
+
+    $('btn-sync-now').onclick = sync;
+
+    $('toggle-drawer').onclick = () => {
+      $('right').classList.toggle('hidden');
+    };
+
+    $('hideUI').onclick = () => {
+      const hidden = !$('left').hidden;
+      for (const id of ['left', 'right', 'navigation', 'toggle-drawer']) $(id).hidden = hidden;
+      $('hideUI').textContent = hidden ? 'Show UI' : 'Hide UI';
+    };
+
+    let audioCtx = null, lastBeep = 0;
+    function beep() {
+      const now = performance.now();
+      if (now - lastBeep < 900) return;
+      lastBeep = now;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'square';
+        o.frequency.value = 2000;
+        g.gain.value = 0.04;
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + 0.14);
+      } catch (e) {}
+    }
+
+    setInterval(() => {
+      if (mode === 'cloud') {
+        sync(); // BK 1 syncs with Wokwi / Blynk
+      } else {
+        rooms.forEach(r => r.local());
+      }
+      hud();
+    }, 1500);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Light auto-off countdown (top-centre HUD). Duration = LIGHT_TIMEOUT, which follows Blynk V14 (light_timeout, seconds).
+    // Mirrors sketch.ino: light OFF when now - lastMotion >= LIGHT_TIMEOUT.
+    let lastLightTimerUpdate = 0;
+    function updateLightTimers(now) {
+      const cards = [];
+      rooms.forEach(r => {
+        const s = r.state;
+        if (s.light && !s._prevLightT) s._lightOnAt = now;
+        s._prevLightT = s.light;
+        if (s.lightManualMode || !s.light) return;
+
+        const total = s.LIGHT_TIMEOUT;
+        const source = s._timeoutSource || 'demo default';
+        let big, pct, note;
+        if (s.motion) {
+          big = 'PAUSED'; pct = 100; note = 'Motion detected · timer resets while students are inside';
+        } else if (s.brightness >= s.LIGHT_TARGET) {
+          return; // bright enough: the light turns off immediately, nothing to count down
+        } else {
+          const ref = Math.max(s.lastMotionTime || 0, s._lightOnAt || 0);
+          const remain = Math.max(0, total - (now - ref));
+          big = Math.ceil(remain / 1000) + ' s';
+          pct = remain / total * 100;
+          note = 'Students left · light turns off after ' + Math.round(total / 1000) + ' s without motion';
+        }
+        cards.push(`
+          <div class="glass-panel rounded-2xl px-4 py-2.5 shadow-2xl w-72 border-amber-400/40">
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">${s.classroomName} · Light auto-off</span>
+              <span class="font-mono text-xl font-bold text-white">${big}</span>
+            </div>
+            <div class="mt-1.5 h-1.5 rounded-full bg-slate-700 overflow-hidden">
+              <div class="h-full bg-amber-400 rounded-full" style="width:${pct.toFixed(1)}%"></div>
+            </div>
+            <div class="mt-1 text-[10px] text-slate-400">${note}</div>
+            <div class="text-[10px] font-mono text-slate-500">Timeout ${Math.round(total / 1000)} s · ${source}</div>
+          </div>`);
+      });
+
+      const hud = $('lightTimerHud');
+      hud.classList.toggle('hidden', cards.length === 0);
+      hud.innerHTML = cards.join('');
+    }
+
+    // Read light_timeout (V14, seconds) from Blynk for BK 1 so the timer matches the device even in Local Sim.
+    async function syncLightTimeout() {
+      if (!token || mode === 'cloud') return; // Cloud mode already reads V14 inside sync()
+      try {
+        const parsed = JSON.parse((await api('get', { V14: '' })).trim());
+        const v = Number(typeof parsed === 'object' && parsed !== null ? parsed.V14 : parsed);
+        if (Number.isFinite(v) && v > 0) {
+          rooms[0].state.LIGHT_TIMEOUT = v * 1000;
+          rooms[0].state._timeoutSource = 'Blynk V14';
+        }
+      } catch (e) { /* offline or no token: keep current timeout */ }
+    }
+    setInterval(syncLightTimeout, 10000);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      if (moving) {
+        camera.position.lerp(targetPos, 0.07);
+        controls.target.lerp(targetLook, 0.07);
+        if (camera.position.distanceTo(targetPos) < 0.04) moving = false;
+      }
+      controls.update();
+
+      // Update global sunLight based on active room's brightness
+      const activeRoomIdx = 0;
+      const activeSunFactor = rooms[activeRoomIdx].state.brightness / 100;
+      sunLight.intensity = 0.18 + activeSunFactor * 1.15;
+
+      // Update both classrooms
+      rooms.forEach(r => r.tick(dt, t));
+
+      // Subtle breathing animation for Teachers' Office occupants
+      teachers.forEach((p, i) => {
+        p.userData.head.rotation.y = Math.sin(t + i) * 0.15;
+      });
+
+      // High-temp alarm sound check
+      if (performance.now() - lastLightTimerUpdate > 200) {
+        lastLightTimerUpdate = performance.now();
+        updateLightTimers(lastLightTimerUpdate);
+      }
+
+      const anyAlarm = rooms.some(r => r.state.alarmState);
+      $('alarm-vignette').classList.toggle('hidden', !anyAlarm);
+      if ($('sound').checked && anyAlarm) beep();
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = () => {
+      selectScene('building');
+      status('BK 1 · Local Sim');
+      hud();
+      syncLightTimeout();
+      animate();
+    };
+  </script>
+</body>
+</html>
