@@ -6,9 +6,9 @@
   <title>Multi-Room Smart Classroom Digital Twin v5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <!-- Three.js r128 & OrbitControls are bundled so the 3D view works without a CDN connection. -->
-  <script src="vendor/three.min.js"></script>
-  <script src="vendor/OrbitControls.js"></script>
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <style>
     body {
       margin: 0;
@@ -80,6 +80,52 @@
     #phoneControls[hidden] {
       display: none !important;
     }
+
+    /* ===== Light auto-off timer: glass look, bottom of the screen ===== */
+    .glass-timer {
+      width: 100%;
+      padding: 10px 14px 9px;
+      border-radius: 20px;
+      color: #fff;
+      background: linear-gradient(135deg, rgba(255,255,255,.24), rgba(255,255,255,.07));
+      backdrop-filter: blur(18px) saturate(170%);
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
+      border: 1px solid rgba(255,255,255,.36);
+      box-shadow: 0 10px 30px rgba(2,6,23,.45), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(255,255,255,.08);
+    }
+    .glass-timer .gt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .glass-timer .gt-label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fde68a; }
+    .glass-timer .gt-time { font: 700 22px/1 'JetBrains Mono', monospace; color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
+    .glass-timer .gt-track { margin-top: 7px; height: 6px; border-radius: 9999px; background: rgba(255,255,255,.2); overflow: hidden; }
+    .glass-timer .gt-fill { height: 100%; border-radius: 9999px; background: linear-gradient(90deg, #fbbf24, #fde68a); box-shadow: 0 0 10px rgba(251,191,36,.6); }
+    .glass-timer .gt-note { margin-top: 5px; font-size: 10.5px; line-height: 1.35; color: rgba(255,255,255,.8); }
+    .glass-timer .gt-meta { font: 10px 'JetBrains Mono', monospace; color: rgba(255,255,255,.55); }
+
+    /* ===== Phone "Control" page (Teachers' Office demo) ===== */
+    #phoneControlPage { background: #fff; color: #0f172a; border-radius: 8px; padding: 10px; font-size: 12px; line-height: 1.45; }
+    #phoneControlPage[hidden], .pc-go[hidden] { display: none !important; }
+    #phoneControlPage small { color: #64748b; }
+    .pc-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+    .pc-tab { flex: 1; padding: 5px 0; border-radius: 9999px; background: #e2e8f0; color: #64748b; font-size: 11px; font-weight: 600; }
+    .pc-tab.on { background: #0ea5e9; color: #fff; }
+    .pc-head { background: #f1f5f9; padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; }
+    .pc-head small { margin-left: 6px; }
+    .pc-alarm { background: #fee2e2; color: #b91c1c; font-weight: 700; font-size: 11px; text-align: center; padding: 5px; border-radius: 6px; margin-bottom: 6px; }
+    .pc-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+    .pc-top { display: flex; justify-content: space-between; align-items: center; }
+    .pc-top b:first-child { font-size: 13px; }
+    .pc-sub { margin: 3px 0 6px; display: flex; align-items: center; gap: 6px; }
+    .pc-chip { color: #fff; font: 700 9px 'JetBrains Mono', monospace; padding: 2px 7px; border-radius: 9999px; }
+    .pc-btns { display: flex; gap: 5px; }
+    .pc-seg { flex: 1; padding: 5px 0; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 11px; font-weight: 700; }
+    .pc-seg.on { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+    .pc-seg:disabled, .pc-step button:disabled { opacity: .45; }
+    .pc-trow { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-top: 1px solid #e2e8f0; margin-top: 4px; }
+    .pc-step { display: inline-flex; align-items: center; gap: 8px; }
+    .pc-step button { width: 24px; height: 24px; border-radius: 9999px; border: 1px solid #cbd5e1; background: #fff; font-weight: 700; color: #0ea5e9; line-height: 1; }
+    .pc-step b { min-width: 52px; text-align: center; font-family: 'JetBrains Mono', monospace; }
+    .pc-foot { text-align: center; color: #94a3b8; font: 10px 'JetBrains Mono', monospace; padding-top: 2px; }
+    .pc-go { display: block; width: 100%; margin-top: 6px; padding: 6px; border-radius: 8px; background: #0ea5e9; color: #fff; font-size: 12px; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -111,8 +157,6 @@
             class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-bold leading-none text-slate-200">−</button>
         </div>
       </div>
-
-      <a href="index.html" class="inline-flex mt-2 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-200">Back to index</a>
 
       <div id="left-body">
 
@@ -152,6 +196,7 @@
         <button onclick="demo(2)" class="px-1.5 py-1 rounded-lg bg-slate-800/90 hover:bg-sky-900/60 border border-slate-700 text-[11px] font-semibold text-slate-200">2 · Detail</button>
         <button onclick="demo(3)" class="px-1.5 py-1 rounded-lg bg-slate-800/90 hover:bg-sky-900/60 border border-slate-700 text-[11px] font-semibold text-slate-200">3 · Light+</button>
         <button onclick="demo(4)" class="px-1.5 py-1 rounded-lg bg-slate-800/90 hover:bg-sky-900/60 border border-slate-700 text-[11px] font-semibold text-slate-200">4 · Light-</button>
+        <button id="demoControlBtn" hidden onclick="demoControl()" class="col-span-4 px-1.5 py-1 rounded-lg bg-sky-900/60 hover:bg-sky-800/70 border border-sky-500/50 text-[11px] font-semibold text-sky-200">5 · Control (IoT)</button>
       </div>
       <small id="feedback" class="block mt-1.5 text-[11px] font-mono text-emerald-300" aria-live="polite"></small>
       <!-- Mobile Phone Twin Overlay (Teachers' Office) -->
@@ -201,8 +246,8 @@
   </style>
   <div id="alarm-vignette" class="hidden pointer-events-none fixed inset-0 z-10"></div>
 
-  <!-- Top-center light auto-off countdown (duration follows Blynk V14 light_timeout) -->
-  <div id="lightTimerHud" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-none"></div>
+  <!-- Bottom-centre (glass) light auto-off countdown (duration follows Blynk V14 light_timeout) -->
+  <div id="lightTimerHud" class="hidden fixed left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 pointer-events-none" style="bottom:5rem;width:min(92vw,22rem)"></div>
 
   <!-- Bottom Scene & Camera Navigation Bar (For Video Demo Recording) -->
   <button id="hideUI" class="fixed bottom-3 right-3 z-40 glass-panel px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:border-sky-400 transition shadow-lg">
@@ -1581,6 +1626,32 @@
             <button onclick="rename(${i})" class="w-full py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-semibold text-sky-300 transition">
               Update Room &amp; Course Screen
             </button>
+
+            <!-- Targets form: same style as Room / Course. Local = instant, Blynk Cloud = written to the Blynk app too -->
+            <div class="pt-2 border-t border-slate-800 space-y-1.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Targets ${isBk1 ? '· synced with Blynk app (V12 / V11 / V13 / V14)' : '· local'}</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <label class="text-[10px] text-slate-400">Brightness target %
+                  <input id="tfB${i}" type="number" min="0" max="100" step="1" value="${s.LIGHT_TARGET}" onkeydown="if(event.key==='Enter')applyTargets(${i})"
+                    class="mt-0.5 w-full bg-slate-950/80 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-400">
+                </label>
+                <label class="text-[10px] text-slate-400">Aircond target °C
+                  <input id="tfC${i}" type="number" min="18" max="35" step="0.5" value="${s.AC_TARGET}" onkeydown="if(event.key==='Enter')applyTargets(${i})"
+                    class="mt-0.5 w-full bg-slate-950/80 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-400">
+                </label>
+                <label class="text-[10px] text-slate-400">Alarm temp °C
+                  <input id="tfA${i}" type="number" min="40" max="80" step="0.5" value="${s.ALARM_TEMP}" onkeydown="if(event.key==='Enter')applyTargets(${i})"
+                    class="mt-0.5 w-full bg-slate-950/80 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-400">
+                </label>
+                <label class="text-[10px] text-slate-400">Light off after (s)
+                  <input id="tfT${i}" type="number" min="10" max="300" step="1" value="${Math.round(s.LIGHT_TIMEOUT / 1000)}" onkeydown="if(event.key==='Enter')applyTargets(${i})"
+                    class="mt-0.5 w-full bg-slate-950/80 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-400">
+                </label>
+              </div>
+              <button onclick="applyTargets(${i})" class="w-full py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-semibold text-sky-300 transition">
+                Update Targets
+              </button>
+            </div>
           </div>
 
           <!-- Sensors & Environment -->
@@ -1752,6 +1823,62 @@
     }
     window.setTarget = setTarget;
 
+    // Targets: Brightness / Aircond / Alarm / Light-off timer (same ranges as the ESP32 sketch).
+    // Local Sim -> applied at once. Blynk Cloud (BK 1) -> also written to V12 / V11 / V13 / V14,
+    // so the Blynk app and this page both control the same values.
+    const TARGET_LIMITS = { LIGHT_TARGET: [0, 100], AC_TARGET: [18, 35], ALARM_TEMP: [40, 80], LIGHT_TIMEOUT_S: [10, 300] };
+    const timeoutSeconds = s => Math.round(s.LIGHT_TIMEOUT / 1000);
+    async function applyTargetValues(i, patch) {
+      const s = rooms[i].state;
+      const clamp = (v, lim) => Math.min(lim[1], Math.max(lim[0], v));
+      if ('LIGHT_TARGET' in patch) s.LIGHT_TARGET = Math.round(clamp(patch.LIGHT_TARGET, TARGET_LIMITS.LIGHT_TARGET));
+      if ('AC_TARGET' in patch) s.AC_TARGET = clamp(patch.AC_TARGET, TARGET_LIMITS.AC_TARGET);
+      if ('ALARM_TEMP' in patch) s.ALARM_TEMP = clamp(patch.ALARM_TEMP, TARGET_LIMITS.ALARM_TEMP);
+      if ('LIGHT_TIMEOUT_S' in patch) s.LIGHT_TIMEOUT = Math.round(clamp(patch.LIGHT_TIMEOUT_S, TARGET_LIMITS.LIGHT_TIMEOUT_S)) * 1000;
+      const cloud = (i === 0 && mode === 'cloud');
+      if ('LIGHT_TIMEOUT_S' in patch) { s._timeoutLocal = !cloud; s._timeoutSource = cloud ? 'Blynk V14' : 'Local setting'; }
+
+      let note = 'Local';
+      if (cloud) {
+        const pins = {};
+        if ('LIGHT_TARGET' in patch) pins.V12 = s.LIGHT_TARGET;
+        if ('AC_TARGET' in patch) pins.V11 = s.AC_TARGET;
+        if ('ALARM_TEMP' in patch) pins.V13 = s.ALARM_TEMP;
+        if ('LIGHT_TIMEOUT_S' in patch) pins.V14 = timeoutSeconds(s);
+        s._hold = s._hold || {};
+        const until = performance.now() + 6000;
+        for (const k of ['LIGHT_TARGET', 'AC_TARGET', 'ALARM_TEMP']) if (k in patch) s._hold[k] = until;
+        while (busy) await new Promise(r => setTimeout(r, 50));   // let a running sync finish, then block new ones while sending
+        busy = true;
+        try {
+          await api('batch/update', pins);
+          note = 'sent to Blynk (' + Object.keys(pins).join(' / ') + ')';
+        } catch (e) {
+          note = 'Blynk send failed: ' + e.message;
+          status('BK 1 · Target send failed: ' + e.message);
+        } finally { busy = false; }
+        rooms[0].refresh();
+      } else {
+        rooms[i].local();
+      }
+      hud();
+      $('feedback').textContent = `${s.classroomName} targets · brightness ${s.LIGHT_TARGET}% · aircond ${s.AC_TARGET}°C · alarm ${s.ALARM_TEMP}°C · light off after ${timeoutSeconds(s)}s · ${note}`;
+    }
+    // "Update Targets" button (same idea as "Update Room & Course Screen")
+    function applyTargets(i) {
+      const s = rooms[i].state;
+      const num = (id, old) => { const v = parseFloat($(id + i).value); return Number.isFinite(v) ? v : old; };
+      return applyTargetValues(i, {
+        LIGHT_TARGET: num('tfB', s.LIGHT_TARGET), AC_TARGET: num('tfC', s.AC_TARGET),
+        ALARM_TEMP: num('tfA', s.ALARM_TEMP), LIGHT_TIMEOUT_S: num('tfT', timeoutSeconds(s))
+      }).then(() => {   // show what was really applied (after clamping)
+        $('tfB' + i).value = s.LIGHT_TARGET; $('tfC' + i).value = s.AC_TARGET;
+        $('tfA' + i).value = s.ALARM_TEMP; $('tfT' + i).value = timeoutSeconds(s);
+      });
+    }
+    window.applyTargetValues = applyTargetValues;
+    window.applyTargets = applyTargets;
+
     function rename(i) {
       const s = rooms[i].state;
       s.classroomName = $('rn' + i).value.trim() || s.classroomName;
@@ -1798,6 +1925,10 @@
         $('tgCv' + i).textContent = Number(s.AC_TARGET).toFixed(1) + ' °C';
         $('tgBv' + i).textContent = Math.round(s.LIGHT_TARGET) + ' %';
         $('tgA' + i).value = s.ALARM_TEMP;
+        for (const [id, v] of [['tfB', s.LIGHT_TARGET], ['tfC', s.AC_TARGET], ['tfA', s.ALARM_TEMP], ['tfT', Math.round(s.LIGHT_TIMEOUT / 1000)]]) {
+          const el = $(id + i);
+          if (el && document.activeElement !== el) el.value = v;
+        }
         $('tgC' + i).value = s.AC_TARGET;
         $('tgB' + i).value = s.LIGHT_TARGET;
         $('alarmSoundTemp').textContent = `(>${Number(s.ALARM_TEMP).toFixed(1).replace(/\.0$/, '')}°C)`;
@@ -2173,27 +2304,29 @@
           note = 'Students left · light turns off after ' + Math.round(total / 1000) + ' s without motion';
         }
         cards.push(`
-          <div class="glass-panel rounded-2xl px-4 py-2.5 shadow-2xl w-72 border-amber-400/40">
-            <div class="flex items-center justify-between gap-3">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">${s.classroomName} · Light auto-off</span>
-              <span class="font-mono text-xl font-bold text-white">${big}</span>
+          <div class="glass-timer">
+            <div class="gt-row">
+              <span class="gt-label">${s.classroomName} · Light auto-off</span>
+              <span class="gt-time">${big}</span>
             </div>
-            <div class="mt-1.5 h-1.5 rounded-full bg-slate-700 overflow-hidden">
-              <div class="h-full bg-amber-400 rounded-full" style="width:${pct.toFixed(1)}%"></div>
-            </div>
-            <div class="mt-1 text-[10px] text-slate-400">${note}</div>
-            <div class="text-[10px] font-mono text-slate-500">Timeout ${Math.round(total / 1000)} s · ${source}</div>
+            <div class="gt-track"><div class="gt-fill" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="gt-note">${note}</div>
+            <div class="gt-meta">Timeout ${Math.round(total / 1000)} s · ${source}</div>
           </div>`);
       });
 
       const hud = $('lightTimerHud');
       hud.classList.toggle('hidden', cards.length === 0);
       hud.innerHTML = cards.join('');
+      // sit just above the Scene / camera bar (which gets taller when it wraps on a phone)
+      const nav = $('navigation');
+      const navH = nav ? nav.getBoundingClientRect().height : 0;
+      hud.style.bottom = `calc(${Math.round(navH) + (navH ? 20 : 12)}px + env(safe-area-inset-bottom, 0px))`;
     }
 
     // Read light_timeout (V14, seconds) from Blynk for BK 1 so the timer matches the device even in Local Sim.
     async function syncLightTimeout() {
-      if (!token || mode === 'cloud') return; // Cloud mode already reads V14 inside sync()
+      if (!token || mode === 'cloud' || rooms[0].state._timeoutLocal) return; // Cloud mode already reads V14 inside sync(); a timeout typed into Update Targets stays local
       try {
         const parsed = JSON.parse((await api('get', { V14: '' })).trim());
         const v = Number(typeof parsed === 'object' && parsed !== null ? parsed.V14 : parsed);
@@ -2251,6 +2384,196 @@
       syncLightTimeout();
       animate();
     };
+  </script>
+
+  <script id="addon-phone-control">
+(function () {
+  // ===========================================================================
+  // ADD-ON · Phone "Control" page (Teachers' Office demo)
+  // Added on top of the existing page. Flow: 2 · Detail -> a "5 · Control" button appears ->
+  // the phone (3D screen + phone panel) shows the IoT control page for BK 1. The page mirrors
+  // Light / Aircond / Curtain / Targets and redraws whenever they change (right-hand panel,
+  // phone buttons, Blynk app).
+  // ===========================================================================
+  const STAGE_CONTROL = 5;
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const fmt = n => String(Math.round(n * 10) / 10);
+  let lastHtml = '';
+
+  // Elements inside the phone panel
+  const text = $('phoneText');
+  const page = document.createElement('div');
+  page.id = 'phoneControlPage';
+  page.hidden = true;
+  text.insertAdjacentElement('afterend', page);
+  const go = document.createElement('button');
+  go.id = 'phoneGoControl';
+  go.className = 'pc-go';
+  go.hidden = true;
+  go.textContent = 'Control ›';
+  go.setAttribute('onclick', 'demoControl()');
+  page.insertAdjacentElement('afterend', go);
+
+  window.demoControl = async function () {
+    await demo(2);                          // phone up with the Detail page (existing behaviour)
+    stage = STAGE_CONTROL;
+    $('demoStatus').textContent = '5 · Control';
+    hud();
+  };
+
+  // + / - buttons on the phone's Targets list (same path as the Update Targets form)
+  window.phoneAdjust = function (key, delta) {
+    const s = rooms[0].state;
+    const cur = key === 'LIGHT_TIMEOUT_S' ? Math.round(s.LIGHT_TIMEOUT / 1000) : s[key];
+    return applyTargetValues(0, { [key]: Math.round((cur + delta) * 10) / 10 });
+  };
+
+  // ---- HTML version of the control page (phone panel) ----
+  function controlHTML() {
+    const s = rooms[0].state;
+    const dis = (mode === 'cloud' && !online) ? ' disabled' : '';
+    const seg = (label, call, on) => `<button class="pc-seg${on ? ' on' : ''}"${dis} onclick="${call}">${label}</button>`;
+    const chip = (t, c) => `<span class="pc-chip" style="background:${c}">${t}</span>`;
+    const stateTxt = (on, a, b) => `<b style="color:${on ? '#16a34a' : '#64748b'}">${on ? a : b}</b>`;
+    const step = (label, key, val, d) => `<div class="pc-trow"><span>${label}</span><span class="pc-step">` +
+      `<button${dis} onclick="phoneAdjust('${key}',${-d})">&minus;</button><b>${val}</b><button${dis} onclick="phoneAdjust('${key}',${d})">+</button></span></div>`;
+    const lightMan = s.lightManualMode, acMan = s.acManualMode;
+    return `
+      <div class="pc-tabs"><button class="pc-tab" onclick="demo(2)">Details</button><button class="pc-tab on">Control</button></div>
+      <div class="pc-head">
+        <strong style="float:right;color:${s.classroomOccupied ? '#be123c' : '#15803d'}">${s.classroomOccupied ? 'OCCUPIED' : 'AVAILABLE'}</strong>
+        <b>${esc(s.classroomName)}</b><small>${esc(s.currentSubject)}</small>
+      </div>
+      ${s.alarmState ? `<div class="pc-alarm">TEMP ALARM · ${fmt(s.temperature)}°C ≥ ${fmt(s.ALARM_TEMP)}°C</div>` : ''}
+      <div class="pc-card">
+        <div class="pc-top"><b>Room Light</b>${stateTxt(s.light, 'ON', 'OFF')}</div>
+        <div class="pc-sub">${lightMan ? chip('MANUAL', '#f59e0b') : chip('AUTO', '#0ea5e9')}<small>on when bright &lt; ${Math.round(s.LIGHT_TARGET)}% &amp; motion</small></div>
+        <div class="pc-btns">${seg('ON', 'phoneLight(true)', lightMan && s.light)}${seg('OFF', 'phoneLight(false)', lightMan && !s.light)}${seg('AUTO', 'phoneLightAuto()', !lightMan)}</div>
+      </div>
+      <div class="pc-card">
+        <div class="pc-top"><b>Aircond</b>${stateTxt(s.ac, 'ON', 'OFF')}</div>
+        <div class="pc-sub">${acMan ? chip('MANUAL', '#f59e0b') : chip('AUTO', '#0ea5e9')}<small>on at ≥ ${fmt(s.AC_TARGET)}°C when occupied</small></div>
+        <div class="pc-btns">${seg('ON', "roomCommand(0,'ac',true)", acMan && s.ac)}${seg('OFF', "roomCommand(0,'ac',false)", acMan && !s.ac)}${seg('AUTO', "roomCommand(0,'acAuto',true)", !acMan)}</div>
+      </div>
+      <div class="pc-card">
+        <div class="pc-top"><b>Curtain</b>${stateTxt(s.curtainOpen, 'OPEN', 'CLOSED')}</div>
+        <div class="pc-btns">${seg('OPEN', "roomCommand(0,'curtainOpen',true)", s.curtainOpen)}${seg('CLOSE', "roomCommand(0,'curtainOpen',false)", !s.curtainOpen)}</div>
+      </div>
+      <div class="pc-card">
+        <div class="pc-top"><b>Targets</b><small>${mode === 'cloud' ? 'synced with Blynk' : 'local'}</small></div>
+        ${step('Brightness target', 'LIGHT_TARGET', Math.round(s.LIGHT_TARGET) + ' %', 5)}
+        ${step('Aircond target', 'AC_TARGET', fmt(s.AC_TARGET) + ' °C', 0.5)}
+        ${step('Alarm temperature', 'ALARM_TEMP', fmt(s.ALARM_TEMP) + ' °C', 1)}
+        ${step('Light off after', 'LIGHT_TIMEOUT_S', Math.round(s.LIGHT_TIMEOUT / 1000) + ' s', 5)}
+      </div>
+      <div class="pc-foot">${mode === 'cloud' ? (online ? 'Blynk Cloud · live' : 'Blynk Cloud · offline') : 'Local Sim · live'}</div>`;
+  }
+
+  // ---- Canvas version of the same page (3D phone screen) ----
+  function rr(x, y, w, h, r) {
+    pc.beginPath();
+    pc.moveTo(x + r, y);
+    pc.arcTo(x + w, y, x + w, y + h, r);
+    pc.arcTo(x + w, y + h, x, y + h, r);
+    pc.arcTo(x, y + h, x, y, r);
+    pc.arcTo(x, y, x + w, y, r);
+    pc.closePath();
+  }
+  function drawControlCanvas() {
+    const s = rooms[0].state;
+    const F = 'Inter, Arial, sans-serif', M = 'JetBrains Mono, monospace';
+    pc.textAlign = 'left';
+    pc.fillStyle = '#ffffff'; pc.fillRect(0, 0, 512, 880);
+    pc.fillStyle = '#0f172a'; pc.font = `bold 28px ${F}`; pc.fillText('Smart Classroom · Blynk', 26, 48);
+
+    // tabs
+    pc.font = `600 20px ${F}`; pc.textAlign = 'center';
+    rr(24, 64, 226, 40, 20); pc.fillStyle = '#e2e8f0'; pc.fill();
+    pc.fillStyle = '#64748b'; pc.fillText('Details', 137, 91);
+    rr(262, 64, 226, 40, 20); pc.fillStyle = '#0ea5e9'; pc.fill();
+    pc.fillStyle = '#ffffff'; pc.fillText('Control', 375, 91);
+
+    // room header
+    rr(24, 118, 464, 84, 14); pc.fillStyle = '#f1f5f9'; pc.fill();
+    pc.textAlign = 'left'; pc.fillStyle = '#0f172a'; pc.font = `bold 28px ${F}`; pc.fillText(s.classroomName, 40, 156);
+    pc.textAlign = 'right'; pc.fillStyle = s.classroomOccupied ? '#be123c' : '#15803d'; pc.font = `bold 22px ${M}`;
+    pc.fillText(s.classroomOccupied ? 'OCCUPIED' : 'AVAILABLE', 472, 156);
+    pc.textAlign = 'left'; pc.fillStyle = '#64748b'; pc.font = `20px ${F}`; pc.fillText(s.currentSubject, 40, 188);
+
+    // one control card: title, ON/OFF switch, mode chip, hint
+    const card = (y, title, on, onText, offText, chipText, chipColor, hint) => {
+      rr(24, y, 464, 104, 14); pc.fillStyle = '#f8fafc'; pc.fill(); pc.strokeStyle = '#e2e8f0'; pc.lineWidth = 2; pc.stroke();
+      pc.fillStyle = '#0f172a'; pc.font = `bold 26px ${F}`; pc.textAlign = 'left'; pc.fillText(title, 40, y + 40);
+      // switch
+      rr(384, y + 16, 88, 44, 22); pc.fillStyle = on ? '#22c55e' : '#cbd5e1'; pc.fill();
+      pc.beginPath(); pc.arc(on ? 450 : 406, y + 38, 18, 0, Math.PI * 2); pc.fillStyle = '#ffffff'; pc.fill();
+      pc.fillStyle = on ? '#15803d' : '#64748b'; pc.font = `bold 18px ${M}`; pc.textAlign = 'right';
+      pc.fillText(on ? onText : offText, 372, y + 45);
+      if (chipText) {
+        pc.font = `bold 16px ${M}`; const w = pc.measureText(chipText).width + 22;
+        rr(40, y + 62, w, 28, 14); pc.fillStyle = chipColor; pc.fill();
+        pc.fillStyle = '#ffffff'; pc.textAlign = 'left'; pc.fillText(chipText, 51, y + 82);
+        pc.fillStyle = '#64748b'; pc.font = `17px ${F}`; pc.fillText(hint, 40 + w + 12, y + 82);
+      }
+    };
+    card(218, 'Room Light', s.light, 'ON', 'OFF', s.lightManualMode ? 'MANUAL' : 'AUTO', s.lightManualMode ? '#f59e0b' : '#0ea5e9',
+      `bright < ${Math.round(s.LIGHT_TARGET)}% & motion`);
+    card(332, 'Aircond', s.ac, 'ON', 'OFF', s.acManualMode ? 'MANUAL' : 'AUTO', s.acManualMode ? '#f59e0b' : '#0ea5e9',
+      `>= ${fmt(s.AC_TARGET)}°C when occupied`);
+    card(446, 'Curtain', s.curtainOpen, 'OPEN', 'CLOSED', '', '', '');
+
+    // targets list
+    rr(24, 562, 464, 262, 14); pc.fillStyle = '#f8fafc'; pc.fill(); pc.strokeStyle = '#e2e8f0'; pc.stroke();
+    pc.fillStyle = '#0f172a'; pc.font = `bold 24px ${F}`; pc.textAlign = 'left'; pc.fillText('Targets', 40, 598);
+    pc.fillStyle = '#64748b'; pc.font = `17px ${F}`; pc.textAlign = 'right'; pc.fillText(mode === 'cloud' ? 'synced with Blynk' : 'local', 472, 596);
+    const rows = [
+      ['Brightness target', Math.round(s.LIGHT_TARGET) + ' %'],
+      ['Aircond target', fmt(s.AC_TARGET) + ' °C'],
+      ['Alarm temperature', fmt(s.ALARM_TEMP) + ' °C'],
+      ['Light off after', Math.round(s.LIGHT_TIMEOUT / 1000) + ' s']
+    ];
+    rows.forEach((r, i) => {
+      const y = 616 + i * 50;
+      pc.strokeStyle = '#e2e8f0'; pc.lineWidth = 1.5; pc.beginPath(); pc.moveTo(40, y); pc.lineTo(472, y); pc.stroke();
+      pc.fillStyle = '#334155'; pc.font = `20px ${F}`; pc.textAlign = 'left'; pc.fillText(r[0], 40, y + 33);
+      pc.fillStyle = '#0f172a'; pc.font = `bold 22px ${M}`; pc.textAlign = 'right'; pc.fillText(r[1], 472, y + 33);
+    });
+
+    // footer / alarm
+    if (s.alarmState) {
+      rr(24, 836, 464, 32, 10); pc.fillStyle = '#fee2e2'; pc.fill();
+      pc.fillStyle = '#b91c1c'; pc.font = `bold 18px ${M}`; pc.textAlign = 'center';
+      pc.fillText(`TEMP ALARM ${fmt(s.temperature)}°C >= ${fmt(s.ALARM_TEMP)}°C`, 256, 858);
+    } else {
+      pc.fillStyle = '#94a3b8'; pc.font = `16px ${M}`; pc.textAlign = 'center';
+      pc.fillText(mode === 'cloud' ? (online ? 'Blynk Cloud · live' : 'Blynk Cloud · offline') : 'Local Sim · live', 256, 858);
+    }
+    pc.textAlign = 'left';
+    pt.needsUpdate = true;
+  }
+
+  // ---- keep everything in step: runs after the existing hud() ----
+  function update() {
+    const dBtn = $('demoControlBtn');
+    if (dBtn) dBtn.hidden = stage < 2;                     // the new button appears once Detail has been opened
+    go.hidden = !(stage >= 2 && stage !== STAGE_CONTROL);
+    if (stage === STAGE_CONTROL) {
+      text.style.display = 'none';
+      page.hidden = false;
+      const html = controlHTML();
+      if (html !== lastHtml) { page.innerHTML = html; lastHtml = html; }   // only rebuilt when something changed
+      $('phoneControls').hidden = true;
+      drawControlCanvas();
+    } else {
+      text.style.display = '';
+      page.hidden = true;
+      lastHtml = '';
+    }
+  }
+  const baseHud = hud;
+  hud = function () { baseHud(); update(); };
+  update();
+})();
   </script>
 </body>
 </html>
